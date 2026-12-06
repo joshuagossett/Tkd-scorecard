@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { ByeTier } from '../engine';
 import type { Db, Ring } from '../store/model';
-import { addEntrant, removeEntrant, toggleMine, updateEntrant } from '../store/ops';
+import { removeEntrant, toggleMine, updateEntrant } from '../store/ops';
+import { CompetitorPicker } from './CompetitorPicker';
 import { confirmDialog } from './confirm';
 
 interface Props {
@@ -15,21 +16,7 @@ interface Props {
 }
 
 export function EntrantsEditor({ db, tid, ring, showBye, locked }: Props) {
-  const [name, setName] = useState('');
-  const [school, setSchool] = useState('');
-
-  const onName = (v: string) => {
-    setName(v);
-    const match = db.competitors.find((c) => c.name.toLowerCase() === v.trim().toLowerCase());
-    if (match && !school) setSchool(match.school);
-  };
-
-  const submit = () => {
-    if (!name.trim()) return;
-    addEntrant(tid, ring.id, name, school);
-    setName('');
-    setSchool('');
-  };
+  const [picking, setPicking] = useState(false);
 
   const mineOf = (competitorId?: string) => !!db.competitors.find((c) => c.id === competitorId)?.mine;
 
@@ -37,7 +24,9 @@ export function EntrantsEditor({ db, tid, ring, showBye, locked }: Props) {
     <div className="card">
       <h2>Competitors ({ring.entrants.filter((e) => !e.scratched).length})</h2>
 
-      {ring.entrants.length === 0 ? <div className="muted small">Add each competitor in the order they will perform.</div> : null}
+      {ring.entrants.length === 0 ? (
+        <div className="muted small">No competitors in this event yet. Tap Add competitors, then check everyone who is competing.</div>
+      ) : null}
 
       <div className="list">
         {ring.entrants.map((e, i) => (
@@ -102,37 +91,10 @@ export function EntrantsEditor({ db, tid, ring, showBye, locked }: Props) {
       {!locked ? (
         <>
           <hr className="sep" />
-          <div className="stack">
-            <div className="row">
-              <input
-                className="input"
-                placeholder="Competitor name"
-                list="roster-names"
-                value={name}
-                autoCapitalize="words"
-                onChange={(e) => onName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && submit()}
-              />
-              <datalist id="roster-names">
-                {db.competitors.map((c) => (
-                  <option key={c.id} value={c.name} />
-                ))}
-              </datalist>
-            </div>
-            <div className="row">
-              <input
-                className="input"
-                placeholder="School"
-                value={school}
-                autoCapitalize="words"
-                onChange={(e) => setSchool(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && submit()}
-              />
-              <button className="btn primary" onClick={submit} disabled={!name.trim()}>
-                Add
-              </button>
-            </div>
-          </div>
+          <button className="btn primary" onClick={() => setPicking(true)}>
+            + Add competitors
+          </button>
+          {picking ? <CompetitorPicker db={db} tid={tid} ring={ring} onClose={() => setPicking(false)} /> : null}
         </>
       ) : (
         <div className="tiny muted" style={{ marginTop: 8 }}>

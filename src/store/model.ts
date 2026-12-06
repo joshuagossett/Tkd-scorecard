@@ -43,6 +43,11 @@ export interface RunoffRecord {
 
 export interface Ring {
   id: string;
+  /**
+   * A ring created in the app holds all eight events: the eight records share one `groupId`.
+   * Records made by the first version have no `groupId` and stand alone (see `groupIdOf`).
+   */
+  groupId?: string;
   event: EventKind;
   /** For example "Ring 4, Boys 8-9 Black Belt". */
   label: string;

@@ -225,6 +225,15 @@ export function ringOutcomes(ring: Ring, cls: TournamentClass): Map<string, { pl
   return out;
 }
 
+/** One-word state of an event in a ring, for the lists. */
+export function ringStatus(ring: Ring, cls: TournamentClass): { text: string; tone?: 'good' | 'warn' } {
+  if (activeEntrants(ring).length === 0) return { text: 'Empty' };
+  if (eventInfo(ring.event).family === 'forms') {
+    return computeForms(ring, cls).complete ? { text: 'Final', tone: 'good' } : { text: 'In progress', tone: 'warn' };
+  }
+  return computeSpar(ring, cls).complete ? { text: 'Final', tone: 'good' } : { text: ring.bracket ? 'In progress' : 'Set up', tone: 'warn' };
+}
+
 export function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { EVENTS } from '../engine';
 import type { Db, Ring, Tournament } from './model';
 
 const KEY = 'ata-scorekeeper/v1';
@@ -82,10 +83,69 @@ export function mutateRing(tournamentId: string, ringId: string, fn: (ring: Ring
   });
 }
 
-export function newRing(event: Ring['event'], label: string): Ring {
+/** The ring (group of events) a record belongs to. Older single-event records are their own group. */
+export function groupIdOf(ring: Ring): string {
+  return ring.groupId ?? ring.id;
+}
+
+export function ringsInGroup(t: Tournament, gid: string): Ring[] {
+  return t.rings.filter((r) => groupIdOf(r) === gid);
+}
+
+export interface RingGroup {
+  gid: string;
+  label: string;
+  rings: Ring[];
+}
+
+/** The rings of a tournament, in the order they were created. */
+export function groupsOf(t: Tournament): RingGroup[] {
+  const groups: RingGroup[] = [];
+  for (const r of t.rings) {
+    const gid = groupIdOf(r);
+    let g = groups.find((x) => x.gid === gid);
+    if (!g) {
+      g = { gid, label: r.label, rings: [] };
+      groups.push(g);
+    }
+    g.rings.push(r);
+  }
+  return groups;
+}
+
+/** A new ring: one record for each of the eight events, in rulebook order. */
+export function newRingGroup(label: string, earnsPoints: boolean): Ring[] {
+  const groupId = uid();
+  return EVENTS.map((ev) => {
+    const r = newRing(ev.kind, label, groupId);
+    r.earnsPoints = earnsPoints;
+    return r;
+  });
+}
+
+/** Give a ring any of the eight events it does not have yet (for rings made by the first version). */
+export function addMissingEvents(tournamentId: string, gid: string): void {
+  mutate((d) => {
+    const t = findTournament(d, tournamentId);
+    if (!t) return;
+    const existing = ringsInGroup(t, gid);
+    const first = existing[0];
+    if (!first) return;
+    for (const r of existing) if (!r.groupId) r.groupId = gid;
+    for (const ev of EVENTS) {
+      if (existing.some((r) => r.event === ev.kind)) continue;
+      const r = newRing(ev.kind, first.label, gid);
+      r.earnsPoints = first.earnsPoints;
+      t.rings.push(r);
+    }
+  });
+}
+
+export function newRing(event: Ring['event'], label: string, groupId?: string): Ring {
   const now = Date.now();
   return {
     id: uid(),
+    ...(groupId ? { groupId } : {}),
     event,
     label,
     earnsPoints: true,

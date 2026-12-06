@@ -17,17 +17,16 @@ export function RingScreen({ db, tournament, ring }: { db: Db; tournament: Tourn
       <div className="card">
         <div className="row spread">
           <div className="grow">
-            <div className="small muted">{info.name}</div>
             <div className="strong" style={{ fontSize: 18 }}>
-              {ring.label || 'Untitled ring'}
+              {info.name}
             </div>
             <div className="small muted">
-              {tournament.name} · Class {tournament.cls}
+              {ring.label || 'Untitled ring'} · {tournament.name} · Class {tournament.cls}
               {ring.earnsPoints ? '' : ' · Recreational (no points)'}
             </div>
           </div>
           <button className="btn small" onClick={() => setEditing(true)}>
-            Ring settings
+            {ring.groupId ? 'Points' : 'Ring settings'}
           </button>
         </div>
       </div>
@@ -75,18 +74,24 @@ function RingSettings({ tournament, ring, onClose }: { tournament: Tournament; r
     go(`/t/${tournament.id}`);
   };
 
+  // A ring made with all eight events keeps its name and champion setting on the ring menu; here only the points.
+  const grouped = !!ring.groupId;
   return (
-    <Sheet title="Ring settings" onClose={onClose}>
-      <Field label="Ring or division name" hint="For example: Ring 4, Boys 8-9 Black Belt">
-        <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
-      </Field>
-      <label className="check">
-        <input type="checkbox" checked={earns} onChange={(e) => setEarns(e.target.checked)} />
-        Champion division (earns class points)
-      </label>
-      <div className="tiny muted" style={{ marginTop: -6 }}>
-        Recreational divisions do not earn championship points.
-      </div>
+    <Sheet title={grouped ? 'Points for this event' : 'Ring settings'} onClose={onClose}>
+      {grouped ? null : (
+        <>
+          <Field label="Ring or division name" hint="For example: Ring 4, Boys 8-9 Black Belt">
+            <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
+          </Field>
+          <label className="check">
+            <input type="checkbox" checked={earns} onChange={(e) => setEarns(e.target.checked)} />
+            Champion division (earns class points)
+          </label>
+          <div className="tiny muted" style={{ marginTop: -6 }}>
+            Recreational divisions do not earn championship points.
+          </div>
+        </>
+      )}
       <label className="check">
         <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
         Set the points by hand for this ring
@@ -111,9 +116,11 @@ function RingSettings({ tournament, ring, onClose }: { tournament: Tournament; r
       <button className="btn primary" onClick={save}>
         Save
       </button>
-      <button className="btn danger" onClick={remove}>
-        Delete ring
-      </button>
+      {grouped ? null : (
+        <button className="btn danger" onClick={remove}>
+          Delete ring
+        </button>
+      )}
     </Sheet>
   );
 }

@@ -11,7 +11,7 @@ It is a web app that installs on the home screen (a PWA), so one codebase works 
 Everything is stored on the phone. Nothing is sent anywhere.
 
 - **Tournaments** with a date, location and class (AAA, AA, A+, A, B, C). The class sets the 1st/2nd/3rd points.
-- **All eight events**: Traditional Forms, Traditional Weapons, Combat Weapons Sparring, Traditional Point Sparring, Creative Forms, Creative Weapons, Xtreme Forms, Xtreme Weapons.
+- **Rings with all eight events**: Traditional Forms, Traditional Weapons, Combat Weapons Sparring, Traditional Point Sparring, Creative Forms, Creative Weapons, Xtreme Forms, Xtreme Weapons. Creating a ring adds every event to it. Open an event, check everyone competing in it from the list of saved competitors, tap Add, then go back to the ring and do the next event. People are entered in the order they are checked.
 - **Forms-style events** (six of them)
   - Score entry in the order the center judge calls it: Judge A, Center, Judge B (1-9; the center judge alone may give a 0 for an incomplete form or a Creative/Xtreme penalty).
   - Weapon events: a counter for dropped weapons and incorrect pickups (each takes 1 point from every judge; the lowest score is 1).
@@ -50,7 +50,7 @@ See `docs/RULES_NOTES.md` for each rule, where it lives in the code, and the pla
 ```bash
 npm install
 npm run dev        # local dev server
-npm test           # 78 tests of the scoring engine and results logic
+npm test           # 87 tests of the scoring engine, results logic and ring setup
 npm run build      # production build in dist/
 ```
 

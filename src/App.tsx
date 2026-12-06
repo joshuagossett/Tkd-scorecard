@@ -1,6 +1,8 @@
-import { findRing, findTournament, useDb } from './store/store';
+import { eventInfo } from './engine';
+import { findRing, findTournament, groupIdOf, ringsInGroup, useDb } from './store/store';
 import { Competitors } from './ui/Competitors';
 import { Home } from './ui/Home';
+import { RingMenu } from './ui/RingMenu';
 import { RingScreen } from './ui/RingScreen';
 import { go, parseRoute, usePath } from './ui/router';
 import { Settings } from './ui/Settings';
@@ -28,11 +30,17 @@ export function App() {
     title = t?.name ?? 'Tournament';
     backTo = '/';
     body = t ? <TournamentView db={db} tournament={t} /> : <NotFound />;
+  } else if (route.name === 'group') {
+    const t = findTournament(db, route.tid);
+    const first = t ? ringsInGroup(t, route.gid)[0] : undefined;
+    title = first?.label || 'Ring';
+    backTo = `/t/${route.tid}`;
+    body = t && first ? <RingMenu tournament={t} gid={route.gid} /> : <NotFound />;
   } else if (route.name === 'ring') {
     const t = findTournament(db, route.tid);
     const ring = findRing(db, route.tid, route.rid);
-    title = ring?.label || 'Ring';
-    backTo = `/t/${route.tid}`;
+    title = ring ? eventInfo(ring.event).name : 'Event';
+    backTo = ring ? `/t/${route.tid}/g/${groupIdOf(ring)}` : `/t/${route.tid}`;
     body = t && ring ? <RingScreen db={db} tournament={t} ring={ring} /> : <NotFound />;
   } else {
     body = <Home db={db} />;

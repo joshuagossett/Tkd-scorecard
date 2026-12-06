@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** A pop-up panel. With a `footer`, the body scrolls and the footer (for example an Add button) stays at the bottom. */
+export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -10,14 +11,21 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, []);
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet ${footer ? 'has-footer' : ''}`} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{title}</h2>
           <button className="btn ghost" onClick={onClose}>
             Close
           </button>
         </header>
-        {children}
+        {footer ? (
+          <>
+            <div className="sheet-body">{children}</div>
+            <footer className="sheet-footer">{footer}</footer>
+          </>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

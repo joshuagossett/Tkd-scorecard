@@ -335,6 +335,61 @@ textarea.input {
   font-size: 18px;
 }
 
+/* Sheet with a fixed footer (competitor picker) */
+.sheet.has-footer {
+  height: 92vh;
+  height: 92dvh;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+.sheet.has-footer > header {
+  padding: 14px 14px 8px;
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sheet-footer {
+  padding: 10px 14px calc(12px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.sheet-footer .btn {
+  width: 100%;
+}
+.card.flat {
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+.list > .item.pick {
+  cursor: pointer;
+}
+.item.pick input[type='checkbox'] {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.order {
+  min-width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gold {
+  color: var(--gold);
+}
+
 /* Leaderboard */
 .lb {
   width: 100%;
@@ -648,5 +703,8 @@ hr.sep {
   .sheet {
     border-radius: 18px;
     max-height: 86vh;
+  }
+  .sheet.has-footer {
+    height: 86vh;
   }
 }

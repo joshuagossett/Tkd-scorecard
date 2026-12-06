@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { CLASS_LABEL, EVENTS, TOURNAMENT_CLASSES, eventInfo, type EventKind, type TournamentClass } from '../engine';
-import { computeForms, computeSpar, ordinal, ringOutcomes } from '../store/derive';
+import { CLASS_LABEL, TOURNAMENT_CLASSES, eventInfo, type TournamentClass } from '../engine';
+import { ordinal, ringOutcomes, ringStatus } from '../store/derive';
 import type { Db, Tournament } from '../store/model';
-import { mutate, newRing } from '../store/store';
+import { groupsOf, mutate, newRingGroup } from '../store/store';
 import { Chip, Field, Sheet, formatDate } from './common';
 import { go } from './router';
 import { confirmDialog } from './confirm';
 
 export function TournamentView({ db, tournament: t }: { db: Db; tournament: Tournament }) {
-  const [adding, setAdding] = useState<EventKind | null>(null);
-  const [addPick, setAddPick] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const mineIds = new Set(db.competitors.filter((c) => c.mine).map((c) => c.id));
@@ -34,16 +33,7 @@ export function TournamentView({ db, tournament: t }: { db: Db; tournament: Tour
   }
   const totalPoints = mine.filter((m) => m.final).reduce((s, m) => s + m.points, 0);
 
-  const status = (ringId: string): { text: string; tone?: 'good' | 'warn' } => {
-    const ring = t.rings.find((r) => r.id === ringId);
-    if (!ring) return { text: '' };
-    const n = ring.entrants.filter((e) => !e.scratched).length;
-    if (n === 0) return { text: 'Empty' };
-    if (eventInfo(ring.event).family === 'forms') {
-      return computeForms(ring, t.cls).complete ? { text: 'Final', tone: 'good' } : { text: 'In progress', tone: 'warn' };
-    }
-    return computeSpar(ring, t.cls).complete ? { text: 'Final', tone: 'good' } : { text: ring.bracket ? 'In progress' : 'Set up', tone: 'warn' };
-  };
+  const groups = groupsOf(t);
 
   return (
     <div className="page">
@@ -90,84 +80,69 @@ export function TournamentView({ db, tournament: t }: { db: Db; tournament: Tour
         </div>
       ) : null}
 
-      {EVENTS.map((ev) => {
-        const rings = t.rings.filter((r) => r.event === ev.kind);
-        if (rings.length === 0) return null;
-        return (
-          <div className="card" key={ev.kind}>
-            <h2>{ev.name}</h2>
-            <div className="list">
-              {rings.map((r) => {
-                const st = status(r.id);
-                return (
-                  <div className="item tap" key={r.id} onClick={() => go(`/t/${t.id}/r/${r.id}`)}>
-                    <div className="grow">
-                      <div className="strong">{r.label || 'Untitled ring'}</div>
-                      <div className="small muted">
-                        {r.entrants.filter((e) => !e.scratched).length} competitors
-                        {r.earnsPoints ? '' : ' · recreational'}
-                      </div>
+      {groups.length > 0 ? (
+        <div className="card">
+          <h2>Rings</h2>
+          <div className="list">
+            {groups.map((g) => {
+              const withPeople = g.rings.filter((r) => r.entrants.some((e) => !e.scratched));
+              const finals = withPeople.filter((r) => ringStatus(r, t.cls).tone === 'good').length;
+              const only = g.rings.length === 1 ? g.rings[0] : null;
+              return (
+                <div className="item tap" key={g.gid} onClick={() => go(`/t/${t.id}/g/${g.gid}`)}>
+                  <div className="grow">
+                    <div className="strong">{g.label || 'Untitled ring'}</div>
+                    <div className="small muted">
+                      {only ? `${eventInfo(only.event).name} only · ` : ''}
+                      {withPeople.length === 0
+                        ? 'No competitors yet'
+                        : `${withPeople.length} of ${g.rings.length} event${g.rings.length === 1 ? '' : 's'} with competitors`}
+                      {g.rings.some((r) => !r.earnsPoints) ? ' · recreational' : ''}
                     </div>
-                    <Chip tone={st.tone}>{st.text}</Chip>
-                    <span className="muted">›</span>
                   </div>
-                );
-              })}
-            </div>
+                  {withPeople.length === 0 ? (
+                    <Chip>Empty</Chip>
+                  ) : finals === withPeople.length ? (
+                    <Chip tone="good">Final</Chip>
+                  ) : (
+                    <Chip tone="warn">{finals} of {withPeople.length} final</Chip>
+                  )}
+                  <span className="muted">›</span>
+                </div>
+              );
+            })}
           </div>
-        );
-      })}
-
-      {t.rings.length === 0 ? (
-        <div className="card center muted">
-          No rings yet. Add the event you are watching, for example Traditional Forms, then enter the competitors in that ring.
         </div>
-      ) : null}
+      ) : (
+        <div className="card center muted">
+          No rings yet. Add a ring, for example "Ring 4, Boys 8-9 Black Belt". It comes with all eight events. Open an event, then check the competitors in it.
+        </div>
+      )}
 
-      <button className="btn primary" onClick={() => setAddPick(true)}>
-        + Add a ring or division
+      <button className="btn primary" onClick={() => setAdding(true)}>
+        + Add a ring
       </button>
 
-      {addPick ? (
-        <Sheet title="Which event?" onClose={() => setAddPick(false)}>
-          <div className="stack">
-            {EVENTS.map((ev) => (
-              <button
-                key={ev.kind}
-                className="btn"
-                onClick={() => {
-                  setAddPick(false);
-                  setAdding(ev.kind);
-                }}
-              >
-                {ev.name}
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      ) : null}
-
-      {adding ? <AddRing tournament={t} event={adding} onClose={() => setAdding(null)} /> : null}
+      {adding ? <AddRing tournament={t} onClose={() => setAdding(false)} /> : null}
       {editing ? <EditTournament tournament={t} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
 
-function AddRing({ tournament, event, onClose }: { tournament: Tournament; event: EventKind; onClose: () => void }) {
+function AddRing({ tournament, onClose }: { tournament: Tournament; onClose: () => void }) {
   const [label, setLabel] = useState('');
   const [champion, setChampion] = useState(true);
   const create = () => {
-    const ring = newRing(event, label.trim());
-    ring.earnsPoints = champion;
+    const rings = newRingGroup(label.trim(), champion);
     mutate((d) => {
-      d.tournaments.find((t) => t.id === tournament.id)?.rings.push(ring);
+      d.tournaments.find((t) => t.id === tournament.id)?.rings.push(...rings);
     });
     onClose();
-    go(`/t/${tournament.id}/r/${ring.id}`);
+    go(`/t/${tournament.id}/g/${rings[0].groupId}`);
   };
   return (
-    <Sheet title={eventInfo(event).name} onClose={onClose}>
-      <Field label="Ring or division name" hint="For example: Ring 4, Boys 8-9 Black Belt">
+    <Sheet title="New ring" onClose={onClose}>
+      <Field label="Ring or division name" hint="For example: Ring 4, Boys 8-9 Black Belt. All eight events are added to it.">
         <input className="input" autoFocus value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
       </Field>
       <label className="check">

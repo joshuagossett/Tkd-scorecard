@@ -7,13 +7,46 @@ import {
   type MatchEvent,
   type SparMode,
 } from '../engine';
-import type { Db, Entrant, EntrantPerformance, Ring } from './model';
-import { mutate, mutateRing, uid } from './store';
+import type { Competitor, Db, Entrant, EntrantPerformance, Ring } from './model';
+import { getDb, mutate, mutateRing, uid } from './store';
 
 const norm = (s: string) => s.trim().toLowerCase();
 
 function rosterMatch(db: Db, name: string, school: string) {
   return db.competitors.find((c) => norm(c.name) === norm(name) && norm(c.school) === norm(school));
+}
+
+/** Is this saved competitor already entered in the ring? */
+export function isEntered(ring: Ring, comp: Competitor): boolean {
+  return ring.entrants.some((e) => e.competitorId === comp.id || (norm(e.name) === norm(comp.name) && norm(e.school) === norm(comp.school)));
+}
+
+/** Save a new competitor to the roster (or find the one already saved) and return the id. */
+export function addToRoster(name: string, school: string): string | null {
+  const cleanName = name.trim();
+  const cleanSchool = school.trim();
+  if (!cleanName) return null;
+  const existing = rosterMatch(getDb(), cleanName, cleanSchool);
+  if (existing) return existing.id;
+  const id = uid();
+  mutate((d) => {
+    if (!rosterMatch(d, cleanName, cleanSchool)) d.competitors.push({ id, name: cleanName, school: cleanSchool });
+  });
+  return id;
+}
+
+/** Enter several saved competitors in an event at once, in the order given. Anyone already entered is skipped. */
+export function addEntrants(tid: string, rid: string, competitorIds: string[]): void {
+  mutate((d) => {
+    const ring = d.tournaments.find((x) => x.id === tid)?.rings.find((r) => r.id === rid);
+    if (!ring) return;
+    for (const id of competitorIds) {
+      const comp = d.competitors.find((c) => c.id === id);
+      if (!comp || isEntered(ring, comp)) continue;
+      ring.entrants.push({ id: uid(), name: comp.name, school: comp.school, competitorId: comp.id });
+    }
+    ring.updatedAt = Date.now();
+  });
 }
 
 /** Add a competitor to a ring and remember them in the saved roster for next time. */
