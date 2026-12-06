@@ -51,6 +51,12 @@ export interface Ring {
   event: EventKind;
   /** For example "Ring 4, Boys 8-9 Black Belt". */
   label: string;
+  /** Short code for this ring (all events of a ring share it). Stage 2 uses it to join a ring from another phone. */
+  code?: string;
+  /** Plain-English division, for rings made from a spreadsheet. */
+  division?: string;
+  /** Where an imported ring came from (family and ring code in the sheet), so importing the same file again skips it. */
+  sourceKey?: string;
   /** Champion divisions earn points. Recreational divisions do not. */
   earnsPoints: boolean;
   pointsOverride: PointsTriple | null;

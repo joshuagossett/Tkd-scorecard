@@ -7,8 +7,10 @@ import {
   type MatchEvent,
   type SparMode,
 } from '../engine';
+import type { PlannedRing } from '../importer/plan';
+import { makeRingCode, takenCodes } from './codes';
 import type { Competitor, Db, Entrant, EntrantPerformance, Ring } from './model';
-import { getDb, mutate, mutateRing, uid } from './store';
+import { getDb, mutate, mutateRing, newRing, uid } from './store';
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -149,4 +151,46 @@ export function pruneMatches(ring: Ring): void {
     const m = findMatch(ring.bracket, id);
     if (!m || !m.red || !m.white) delete ring.matches[id];
   }
+}
+
+/**
+ * Create the rings of an import. Each planned ring becomes one ring with its four events, a ring code,
+ * and its competitors already entered. A ring that was imported before (same key) is skipped, so
+ * choosing the same file again never makes duplicates. Returns how many rings were made and skipped.
+ */
+export function importRings(tid: string, planned: PlannedRing[]): { created: number; skipped: number } {
+  let created = 0;
+  let skipped = 0;
+  mutate((d) => {
+    const t = d.tournaments.find((x) => x.id === tid);
+    if (!t) return;
+    const have = new Set(t.rings.map((r) => r.sourceKey).filter((k): k is string => !!k));
+    const taken = takenCodes(d);
+    // Saved competitors with the same full name are linked, so "My competitors" works for imported people.
+    const roster = new Map<string, string>();
+    for (const c of d.competitors) roster.set(norm(c.name), c.id);
+    for (const p of planned) {
+      if (have.has(p.key)) {
+        skipped++;
+        continue;
+      }
+      have.add(p.key);
+      created++;
+      const groupId = uid();
+      const code = makeRingCode(taken);
+      for (const [kind, entrants] of Object.entries(p.events) as [Ring['event'], PlannedRing['events'][Ring['event']]][]) {
+        const ring = newRing(kind, p.label, groupId);
+        ring.code = code;
+        ring.division = p.division;
+        ring.sourceKey = p.key;
+        ring.earnsPoints = p.earnsPoints;
+        ring.entrants = (entrants ?? []).map((e): Entrant => {
+          const linked = roster.get(norm(e.name));
+          return { id: uid(), name: e.name, school: e.school, ...(linked ? { competitorId: linked } : {}) };
+        });
+        t.rings.push(ring);
+      }
+    }
+  });
+  return { created, skipped };
 }

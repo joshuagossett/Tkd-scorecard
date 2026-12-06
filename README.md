@@ -20,8 +20,10 @@ Everything is stored on the phone. Nothing is sent anywhere.
   - A ring of 1: 9-9-9.
 - **Sparring events**
   - Bracket builder with the ATA bye calculator and bye priority (World, District/Pan-Am, State champions, then random), same-school separation in round one, and a way to swap competitors by hand.
-  - Match scoring: +1/+2/+3, a calculator for the three judges' Point / No Point / No See calls, warnings (non-contact and contact), dropped weapons in combat sparring, disqualification, sudden victory, undo.
+  - Match scoring: +1/+2/+3 on scoreboard-style digits, a match clock (start, stop, reset to any minutes and seconds), warnings (non-contact and contact), dropped weapons in combat sparring, disqualification, sudden victory, undo.
   - First to 5 (point sparring) or 10 (combat weapons). Finalists take 1st and 2nd, and the semifinal losers meet for 3rd.
+- **Import from a spreadsheet.** On a tournament, choose the registration sheet (.xlsx or .csv). It is read on the phone and not uploaded. If the sheet has a ring code for each person (as the HU Lee Classic sheet does), the app follows it: one ring per code, Creative/Xtreme as their own rings, each person entered only in the events they ticked, and a preview where you search by name and check just the rings you want. If the sheet has no ring codes, the app builds the divisions from gender, age and rank (12 or fewer in a ring, a random equal split above that, and Creative/Xtreme pooled into one ring per division until it passes 10). Importing the same file again skips rings already added.
+- **A ring code on every ring** (for example `K7Q2`), made automatically and ready for Stage 2.
 - **Class points** for each placement, with a hand-entered override for a ring that needs different points.
 - **Saved competitors** that carry from tournament to tournament. Star yours (★) and their results collect at the top of each tournament.
 - **Backup and restore** as a file, because the data lives only on the phone.
@@ -37,7 +39,7 @@ Everything is stored on the phone. Nothing is sent anywhere.
 | Stage | What | Status |
 | --- | --- | --- |
 | 1 | Local scorekeeping on one phone | **Built** |
-| 2 | A code per ring so several parents can enter scores together and everyone sees the same leaderboard live | Designed for, not built (see `docs/ROADMAP.md`) |
+| 2 | A code per ring so several parents can enter scores together and everyone sees the same leaderboard live | Codes are already made for every ring; the live sync itself is designed for, not built (see `docs/ROADMAP.md`) |
 | 3 | Judges enter scores directly, with live updates for parents and followers at home (needs ATA to be on board) | Not started |
 | 4 | Video: local clips tied to competitors, then iPads at the rings for livestreaming | Not started |
 
@@ -50,7 +52,7 @@ See `docs/RULES_NOTES.md` for each rule, where it lives in the code, and the pla
 ```bash
 npm install
 npm run dev        # local dev server
-npm test           # 92 tests of the scoring engine, results logic and ring setup
+npm test           # 138 tests of the scoring engine, results logic and ring setup
 npm run build      # production build in dist/
 ```
 

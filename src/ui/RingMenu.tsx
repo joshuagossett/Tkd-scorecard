@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EVENTS } from '../engine';
 import { ringStatus, activeEntrants } from '../store/derive';
 import type { Tournament } from '../store/model';
-import { addMissingEvents, mutate, ringsInGroup } from '../store/store';
+import { addMissingEvents, ensureRingCode, mutate, ringsInGroup } from '../store/store';
 import { Banner, Chip, Field, Sheet } from './common';
 import { go } from './router';
 import { confirmDialog } from './confirm';
@@ -12,9 +12,14 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
   const [editing, setEditing] = useState(false);
   const rings = ringsInGroup(t, gid);
   const first = rings[0];
+  useEffect(() => {
+    ensureRingCode(t.id, gid);
+  }, [t.id, gid]);
   if (!first) return null;
 
-  const missing = EVENTS.filter((ev) => !rings.some((r) => r.event === ev.kind));
+  // Only rings made by the first version are missing events. Rings from a spreadsheet hold just the four events of their kind.
+  const legacy = rings.some((r) => !r.groupId);
+  const missing = legacy ? EVENTS.filter((ev) => !rings.some((r) => r.event === ev.kind)) : [];
 
   return (
     <div className="page">
@@ -24,20 +29,27 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
             <div className="strong" style={{ fontSize: 18 }}>
               {first.label || 'Untitled ring'}
             </div>
+            {first.division ? <div className="small muted">{first.division}</div> : null}
             <div className="small muted">
               {t.name}, Class {t.cls}
-              {first.earnsPoints ? '' : ', recreational (no points)'}
+              {first.earnsPoints ? '' : ', no points'}
             </div>
           </div>
           <button className="btn small" onClick={() => setEditing(true)}>
             Ring settings
           </button>
         </div>
+        {first.code ? (
+          <div className="ring-code">
+            <span className="small muted">Ring code</span>
+            <span className="code">{first.code}</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="card">
         <h2>Events</h2>
-        <div className="small muted">Pick an event, check the competitors in it, then come back here for the next one.</div>
+        <div className="small muted">Pick an event to add its competitors and score it, then come back here for the next one.</div>
         <div className="list" style={{ marginTop: 6 }}>
           {EVENTS.map((ev) => {
             const r = rings.find((x) => x.event === ev.kind);

@@ -9,6 +9,8 @@
 
 ## Stage 2: a code per ring
 
+Every ring already has a short code (`Ring.code`, four characters from an alphabet without 0, O, 1, I and L). New rings and imported rings get one when they are made; older rings get one the first time their menu is opened. All the events of a ring share its code, and codes are unique on the phone. Stage 2 will register the code with the online service when a ring is shared.
+
 Goal: several parents in one ring enter scores together and all see the same live leaderboard.
 
 Suggested approach (small, cheap, and no accounts for parents):

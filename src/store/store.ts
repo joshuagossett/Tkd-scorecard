@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { EVENTS } from '../engine';
+import { makeRingCode, takenCodes } from './codes';
 import type { Db, Ring, Tournament } from './model';
 
 const KEY = 'ata-scorekeeper/v1';
@@ -116,10 +117,25 @@ export function groupsOf(t: Tournament): RingGroup[] {
 /** A new ring: one record for each of the eight events, in rulebook order. */
 export function newRingGroup(label: string, earnsPoints: boolean): Ring[] {
   const groupId = uid();
+  const code = makeRingCode(takenCodes(getDb()));
   return EVENTS.map((ev) => {
     const r = newRing(ev.kind, label, groupId);
     r.earnsPoints = earnsPoints;
+    r.code = code;
     return r;
+  });
+}
+
+/** Give a ring a code if it does not have one yet (rings made before codes existed). */
+export function ensureRingCode(tournamentId: string, gid: string): void {
+  const t = findTournament(getDb(), tournamentId);
+  if (!t || ringsInGroup(t, gid).every((r) => r.code)) return;
+  mutate((d) => {
+    const tt = findTournament(d, tournamentId);
+    if (!tt) return;
+    const rings = ringsInGroup(tt, gid);
+    const code = rings.find((r) => r.code)?.code ?? makeRingCode(takenCodes(d));
+    for (const r of rings) r.code = code;
   });
 }
 
@@ -136,6 +152,7 @@ export function addMissingEvents(tournamentId: string, gid: string): void {
       if (existing.some((r) => r.event === ev.kind)) continue;
       const r = newRing(ev.kind, first.label, gid);
       r.earnsPoints = first.earnsPoints;
+      if (first.code) r.code = first.code;
       t.rings.push(r);
     }
   });
