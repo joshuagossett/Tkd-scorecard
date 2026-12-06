@@ -15,6 +15,7 @@ import type { Entrant, Ring } from '../store/model';
 import { applyMatchEvents, sparModeFor } from '../store/ops';
 import { mutateRing } from '../store/store';
 import { Banner, Sheet } from './common';
+import { Led } from './Led';
 import { Timer } from './Timer';
 
 interface Props {
@@ -62,7 +63,9 @@ export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClos
     <div className={`corner ${s} ${state.winner === s ? 'winner' : ''}`}>
       <div className="who">{s === 'red' ? 'RED' : 'WHITE'}</div>
       <div className="nm">{nameOf(s)}</div>
-      <div className="sc">{state[s].points}</div>
+      <div className="led-panel">
+        <Led text={String(state[s].points).padStart(2, ' ')} label={`${nameOf(s)} ${state[s].points} points`} />
+      </div>
       <div className="flags">{flags(s)}</div>
       <div className="addpts">
         {[1, 2, 3].map((n) => (

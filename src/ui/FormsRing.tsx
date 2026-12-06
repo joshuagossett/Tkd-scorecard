@@ -205,8 +205,8 @@ function Leaderboard({ rows, complete, mode }: { rows: FormsRow[]; complete: boo
                   <div className="nm">{r.entrant.name}</div>
                   <div className="tiny muted">
                     {r.entrant.school}
-                    {r.pendingRunoff ? ' · run-off needed' : ''}
                   </div>
+                  {r.pendingRunoff ? <div className="tiny runoff-flag">Run-off needed</div> : null}
                 </td>
                 {JUDGES.map((j) => (
                   <td key={j} className="num">

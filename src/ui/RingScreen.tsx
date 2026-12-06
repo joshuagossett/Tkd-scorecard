@@ -18,11 +18,11 @@ export function RingScreen({ db, tournament, ring }: { db: Db; tournament: Tourn
         <div className="row spread">
           <div className="grow">
             <div className="strong" style={{ fontSize: 18 }}>
-              {info.name}
+              {ring.label || 'Untitled ring'}
             </div>
             <div className="small muted">
-              {ring.label || 'Untitled ring'} · {tournament.name} · Class {tournament.cls}
-              {ring.earnsPoints ? '' : ' · Recreational (no points)'}
+              {tournament.name}, Class {tournament.cls}
+              {ring.earnsPoints ? '' : ', recreational (no points)'}
             </div>
           </div>
           <button className="btn small" onClick={() => setEditing(true)}>

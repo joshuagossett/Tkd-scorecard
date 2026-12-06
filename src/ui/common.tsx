@@ -49,6 +49,19 @@ export function Banner({ tone, children }: { tone?: 'warn' | 'good'; children: R
   return <div className={`banner ${tone ?? ''}`}>{children}</div>;
 }
 
+/** A small calendar tile: month on black, day number below. */
+export function DateTile({ iso }: { iso: string }) {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const month = new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short' });
+  return (
+    <div className="date-tile" aria-hidden="true">
+      <div className="mo">{month}</div>
+      <div className="dy">{d}</div>
+    </div>
+  );
+}
+
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;

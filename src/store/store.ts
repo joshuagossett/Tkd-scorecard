@@ -167,7 +167,7 @@ export function exportJson(): string {
 export function importJson(text: string): void {
   const parsed = JSON.parse(text) as Db;
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.tournaments) || !Array.isArray(parsed.competitors)) {
-    throw new Error('That file is not an ATA Scorekeeper backup.');
+    throw new Error('That file is not a TKD Scorecard backup.');
   }
   replaceDb(parsed);
 }

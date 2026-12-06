@@ -1,4 +1,4 @@
-# ATA Scorekeeper
+# TKD Scorecard
 
 A phone-friendly score keeper for ATA Songahm Taekwondo tournaments. Parents enter the competitors in a ring, score them as the judges call the scores, and the app keeps the leaderboard, runs the tie-break procedure, and works out placements and class points. It follows the **2026-27 ATA Tournament Rules**.
 
@@ -50,7 +50,7 @@ See `docs/RULES_NOTES.md` for each rule, where it lives in the code, and the pla
 ```bash
 npm install
 npm run dev        # local dev server
-npm test           # 87 tests of the scoring engine, results logic and ring setup
+npm test           # 92 tests of the scoring engine, results logic and ring setup
 npm run build      # production build in dist/
 ```
 

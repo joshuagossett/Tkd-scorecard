@@ -29,7 +29,7 @@ export function Settings() {
           Everything lives on this phone. Save a backup file now and then (and before you clear Safari data or switch phones). Restoring replaces what is in the app.
         </div>
         <div className="row wrap" style={{ marginTop: 10 }}>
-          <button className="btn primary" onClick={() => downloadText(`ata-scorekeeper-backup-${new Date().toISOString().slice(0, 10)}.json`, exportJson())}>
+          <button className="btn primary" onClick={() => downloadText(`tkd-scorecard-backup-${new Date().toISOString().slice(0, 10)}.json`, exportJson())}>
             Save backup
           </button>
           <button className="btn" onClick={() => fileRef.current?.click()}>

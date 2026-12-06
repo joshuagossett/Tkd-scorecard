@@ -13,7 +13,7 @@ export function App() {
   const db = useDb();
   const route = parseRoute(usePath());
 
-  let title = 'ATA Scorekeeper';
+  let title = 'TKD Scorecard';
   let backTo: string | null = null;
   let body;
 

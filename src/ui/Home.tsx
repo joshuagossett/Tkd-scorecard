@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CLASS_LABEL, TOURNAMENT_CLASSES, type TournamentClass } from '../engine';
 import type { Db } from '../store/model';
 import { mutate, uid } from '../store/store';
-import { Chip, Field, Sheet, formatDate, todayIso } from './common';
+import { Chip, DateTile, Field, Sheet, formatDate, todayIso } from './common';
 import { go } from './router';
 
 export function Home({ db }: { db: Db }) {
@@ -56,11 +56,12 @@ export function Home({ db }: { db: Db }) {
           <div className="list">
             {sorted.map((t) => (
               <div className="item tap" key={t.id} onClick={() => go(`/t/${t.id}`)}>
+                <DateTile iso={t.date} />
                 <div className="grow">
                   <div className="strong">{t.name}</div>
                   <div className="small muted">
                     {formatDate(t.date)}
-                    {t.location ? ` · ${t.location}` : ''}
+                    {t.location ? `, ${t.location}` : ''}
                   </div>
                 </div>
                 <Chip tone="blue">Class {t.cls}</Chip>

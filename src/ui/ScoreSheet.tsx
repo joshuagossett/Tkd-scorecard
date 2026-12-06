@@ -38,7 +38,7 @@ export function ScoreSheet({ tid, ring, entrant, onClose }: Props) {
   return (
     <Sheet title={entrant.name} onClose={onClose}>
       <div className="muted small" style={{ marginTop: -8 }}>
-        {entrant.school || 'No school'} · enter scores in the order they are called: Judge A, Center, Judge B
+        {entrant.school || 'No school'}. Enter scores in the order they are called: Judge A, Center, Judge B.
       </div>
 
       <div className="judges">

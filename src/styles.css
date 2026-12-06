@@ -1,17 +1,30 @@
+/* Archivo, latin only, bundled so the app is fully offline. One variable file covers every weight and width. */
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --navy: #0b1f3a;
-  --navy-2: #16345c;
-  --red: #c8102e;
-  --blue: #1b4fa8;
-  --gold: #f2b705;
-  --bg: #eef1f6;
-  --card: #ffffff;
-  --ink: #14202e;
-  --muted: #5b6b7f;
-  --line: #d9dfe8;
-  --good: #1a7f4b;
-  --warn: #b26a00;
-  --radius: 14px;
+  --ink: #14161a; /* black belt */
+  --navy: #14161a;
+  --red: #cd2e3a; /* taegeuk red */
+  --blue: #0047a0; /* taegeuk blue */
+  --gold: #d99a00;
+  --bg: #e9ecf1; /* the mat */
+  --card: #ffffff; /* dobok white */
+  --muted: #586271;
+  --line: #d3d8e0;
+  --good: #15803d;
+  --warn: #a85d00;
+  --led-on: #ff4d3d;
+  --led-off: #2b1618;
+  --led-bg: #0c0d0f;
+  --radius: 10px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
 }
@@ -28,13 +41,26 @@ body,
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.4;
 }
 
 body {
   overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3 {
+  font-stretch: 78%;
+  font-weight: 800;
+  letter-spacing: 0.005em;
+}
+
+:focus-visible {
+  outline: 3px solid #5b9bff;
+  outline-offset: 2px;
 }
 
 button,
@@ -55,15 +81,19 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--navy);
+  background: var(--ink);
   color: #fff;
   padding: calc(10px + var(--safe-top)) 12px 10px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  /* the taegeuk pair: red over blue */
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg, var(--red) 0 50%, var(--blue) 50% 100%) 1;
 }
 .topbar h1 {
-  font-size: 18px;
+  font-size: 24px;
+  line-height: 1.1;
   margin: 0;
   flex: 1;
   white-space: nowrap;
@@ -71,20 +101,19 @@ textarea {
   text-overflow: ellipsis;
 }
 .topbar .back {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
   border: 0;
   color: #fff;
   border-radius: 10px;
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
+  width: 42px;
+  height: 42px;
+  font-size: 24px;
   line-height: 1;
 }
 .topbar .logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: #fff;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   object-fit: contain;
 }
 
@@ -100,16 +129,16 @@ textarea {
 
 .card {
   background: var(--card);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px;
-  box-shadow: 0 1px 2px rgba(11, 31, 58, 0.08);
 }
 .card h2 {
-  font-size: 17px;
+  font-size: 21px;
   margin: 0 0 8px;
 }
 .card h3 {
-  font-size: 15px;
+  font-size: 17px;
   margin: 12px 0 6px;
 }
 
@@ -152,12 +181,12 @@ textarea {
 
 .btn {
   appearance: none;
-  border: 1px solid var(--line);
+  border: 1.5px solid #b4bbc7;
   background: #fff;
-  border-radius: 12px;
-  min-height: 46px;
+  border-radius: 10px;
+  min-height: 48px;
   padding: 0 16px;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
 }
 .btn:active {
@@ -168,8 +197,8 @@ textarea {
   cursor: default;
 }
 .btn.primary {
-  background: var(--navy);
-  border-color: var(--navy);
+  background: var(--blue);
+  border-color: var(--blue);
   color: #fff;
 }
 .btn.red {
@@ -184,7 +213,7 @@ textarea {
 }
 .btn.danger {
   color: var(--red);
-  border-color: #efb9c1;
+  border-color: #e3a3a9;
 }
 .btn.ghost {
   background: transparent;
@@ -194,7 +223,7 @@ textarea {
   min-height: 36px;
 }
 .btn.small {
-  min-height: 36px;
+  min-height: 38px;
   padding: 0 12px;
   font-size: 14px;
 }
@@ -225,7 +254,7 @@ textarea.input {
   font-size: 16px; /* 16px stops iPhone from zooming into the field */
 }
 .input:focus {
-  outline: 2px solid var(--blue);
+  outline: 3px solid #5b9bff;
   outline-offset: -1px;
 }
 .check {
@@ -243,12 +272,12 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  border-radius: 999px;
-  padding: 3px 10px;
-  background: #e6ebf3;
-  color: var(--navy);
+  border-radius: 6px;
+  padding: 3px 9px;
+  background: #e4e8ee;
+  color: var(--ink);
   white-space: nowrap;
 }
 .chip.good {
@@ -287,26 +316,29 @@ textarea.input {
 }
 
 .banner {
-  border-radius: 12px;
+  border-radius: 8px;
+  border-left: 4px solid var(--blue);
   padding: 10px 12px;
   background: #e8f0fd;
-  color: #17366b;
+  color: #12306b;
   font-size: 14px;
 }
 .banner.warn {
   background: #fdf0d5;
-  color: #6b4400;
+  border-left-color: var(--warn);
+  color: #5f3d00;
 }
 .banner.good {
-  background: #dff3e8;
-  color: #0f5132;
+  background: #e0f3e8;
+  border-left-color: var(--good);
+  color: #0f4f2c;
 }
 
 /* Sheet */
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(8, 20, 38, 0.55);
+  background: rgba(10, 12, 16, 0.6);
   z-index: 50;
   display: flex;
   align-items: flex-end;
@@ -318,7 +350,7 @@ textarea.input {
   max-width: 720px;
   max-height: 92vh;
   overflow-y: auto;
-  border-radius: 18px 18px 0 0;
+  border-radius: 16px 16px 0 0;
   padding: 16px 14px calc(20px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
@@ -332,7 +364,7 @@ textarea.input {
 }
 .sheet > header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 23px;
 }
 
 /* Sheet with a fixed footer (competitor picker) */
@@ -398,9 +430,8 @@ textarea.input {
 }
 .lb th {
   text-align: left;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  font-weight: 650;
   color: var(--muted);
   padding: 4px 4px 6px;
 }
@@ -415,26 +446,54 @@ textarea.input {
   width: 30px;
 }
 .lb .place {
-  width: 34px;
+  width: 38px;
   font-weight: 800;
-  font-size: 16px;
+  font-stretch: 80%;
+  font-size: 24px;
 }
-.lb .total {
-  font-weight: 800;
+.lb th.total {
   text-align: center;
-  width: 42px;
+}
+.lb td.total {
+  font-weight: 800;
+  font-stretch: 85%;
+  font-size: 19px;
+  text-align: center;
+  width: 46px;
 }
 .lb tr.medal-1 .place {
-  color: #b8860b;
+  color: #a97800;
 }
 .lb tr.medal-2 .place {
-  color: #6b7785;
+  color: #5d6876;
 }
 .lb tr.medal-3 .place {
-  color: #9a5b2a;
+  color: #94521f;
+}
+.runoff-flag {
+  color: var(--warn);
+  font-weight: 700;
 }
 .lb .nm {
-  font-weight: 600;
+  font-weight: 650;
+}
+.lb tr.medal-1 td:first-child {
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+.lb tr.medal-2 td:first-child {
+  box-shadow: inset 4px 0 0 #9aa4b2;
+}
+.lb tr.medal-3 td:first-child {
+  box-shadow: inset 4px 0 0 #b9722f;
+}
+.lb tr.medal-1 {
+  background: #fff8e3;
+}
+.lb tr.medal-2 {
+  background: #f2f4f7;
+}
+.lb tr.medal-3 {
+  background: #fbf0e6;
 }
 
 /* Score entry */
@@ -444,26 +503,28 @@ textarea.input {
   gap: 8px;
 }
 .judge {
-  border: 2px solid var(--line);
+  border: 1.5px solid var(--ink);
   background: #fff;
-  border-radius: 12px;
+  border-radius: 8px;
   padding: 8px 4px;
   text-align: center;
-  min-height: 84px;
+  min-height: 92px;
 }
 .judge.active {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(27, 79, 168, 0.15);
+  background: #e8f0ff;
+  box-shadow: 0 0 0 3px rgba(0, 71, 160, 0.22);
 }
 .judge .jn {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
 .judge .jv {
-  font-size: 34px;
+  font-size: 46px;
+  font-stretch: 78%;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
 }
 .pad {
   display: grid;
@@ -471,19 +532,23 @@ textarea.input {
   gap: 8px;
 }
 .pad button {
-  min-height: 56px;
-  font-size: 24px;
-  font-weight: 700;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: #f6f8fb;
+  min-height: 62px;
+  font-size: 32px;
+  font-stretch: 80%;
+  font-weight: 800;
+  border-radius: 10px;
+  border: 1.5px solid #b4bbc7;
+  background: #fff;
 }
 .pad button:active {
-  background: #e3e9f3;
+  background: #e8f0ff;
+  border-color: var(--blue);
 }
 .pad button.zero {
   grid-column: span 3;
-  font-size: 16px;
+  font-size: 17px;
+  font-stretch: 100%;
+  font-weight: 700;
 }
 .pad button:disabled {
   opacity: 0.4;
@@ -511,55 +576,116 @@ textarea.input {
   font-size: 14px;
 }
 
-/* Countdown timer */
+/* Scoreboard digits and the countdown clock */
+.led-panel {
+  background: var(--led-bg);
+  border-radius: 8px;
+  padding: 10px 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.led {
+  display: block;
+  height: 60px;
+  width: auto;
+  max-width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 4px rgba(255, 77, 61, 0.45));
+}
+.led .on {
+  fill: var(--led-on);
+}
+.led .off {
+  fill: var(--led-off);
+}
+.corner.red .led {
+  --led-on: #ff6a5a;
+  --led-off: #3d1719;
+  filter: drop-shadow(0 0 4px rgba(255, 106, 90, 0.5));
+}
+.corner.white .led {
+  --led-on: #f3f6fb;
+  --led-off: #25272c;
+  filter: drop-shadow(0 0 4px rgba(243, 246, 251, 0.4));
+}
+.corner .led-panel {
+  margin: 8px 0 6px;
+}
+
 .timer {
-  background: #f6f8fb;
+  background: #fff;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  text-align: center;
+  gap: 10px;
 }
 .timer-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--muted);
 }
-.timer-face {
-  font-size: 56px;
-  font-weight: 900;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  color: var(--navy);
-}
-.timer.run .timer-face {
-  color: var(--good);
-}
-.timer.over .timer-face,
-.timer.over .timer-note {
-  color: var(--red);
-}
-.timer.over {
-  animation: timer-flash 1s ease-in-out 3;
+.timer-led {
+  height: 84px;
 }
 .timer-note {
   font-weight: 800;
-  font-size: 16px;
+  font-size: 18px;
+  color: var(--red);
+  text-align: center;
+}
+.timer.over .led .on {
+  animation: led-blink 0.5s steps(2, jump-none) 6;
 }
 .timer-set {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  text-align: left;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding-top: 10px;
 }
-@keyframes timer-flash {
+@keyframes led-blink {
   50% {
-    background: #fde3e7;
+    opacity: 0.2;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer.over .led .on {
+    animation: none;
+  }
+}
+
+/* Home: tournament date tile, and the event-type stripe on ring menu rows */
+.date-tile {
+  width: 54px;
+  flex: none;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: center;
+  background: #fff;
+  line-height: 1;
+}
+.date-tile .mo {
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 0;
+}
+.date-tile .dy {
+  font-size: 26px;
+  font-weight: 800;
+  font-stretch: 78%;
+  padding: 5px 0 6px;
+}
+.list > .item.fam {
+  border-left: 5px solid var(--blue);
+  padding-left: 12px;
+}
+.list > .item.fam.sparring {
+  border-left-color: var(--red);
 }
 
 .stepper {
@@ -611,7 +737,7 @@ textarea.input {
   gap: 10px;
 }
 .corner {
-  border-radius: 16px;
+  border-radius: 12px;
   padding: 12px 10px;
   text-align: center;
   border: 3px solid transparent;
@@ -626,10 +752,9 @@ textarea.input {
   border-color: #b9c3d2;
 }
 .corner .who {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  opacity: 0.85;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.9;
 }
 .corner .nm {
   font-weight: 700;
@@ -638,9 +763,7 @@ textarea.input {
   text-overflow: ellipsis;
 }
 .corner .sc {
-  font-size: 64px;
-  font-weight: 900;
-  line-height: 1.05;
+  display: none;
 }
 .corner.winner {
   box-shadow: 0 0 0 4px var(--gold);
@@ -676,14 +799,11 @@ textarea.input {
 
 .bracket-round h3 {
   margin: 6px 0;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  font-size: 18px;
 }
 .match {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1.5px solid #b4bbc7;
+  border-radius: 10px;
   background: #fff;
   overflow: hidden;
 }
@@ -777,7 +897,7 @@ hr.sep {
     align-items: center;
   }
   .sheet {
-    border-radius: 18px;
+    border-radius: 16px;
     max-height: 86vh;
   }
   .sheet.has-footer {

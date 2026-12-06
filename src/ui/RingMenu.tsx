@@ -25,8 +25,8 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
               {first.label || 'Untitled ring'}
             </div>
             <div className="small muted">
-              {t.name} · Class {t.cls}
-              {first.earnsPoints ? '' : ' · Recreational (no points)'}
+              {t.name}, Class {t.cls}
+              {first.earnsPoints ? '' : ', recreational (no points)'}
             </div>
           </div>
           <button className="btn small" onClick={() => setEditing(true)}>
@@ -45,7 +45,7 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
             const st = ringStatus(r, t.cls);
             const n = activeEntrants(r).length;
             return (
-              <div className="item tap" key={r.id} onClick={() => go(`/t/${t.id}/r/${r.id}`)}>
+              <div className={`item tap fam ${ev.family}`} key={r.id} onClick={() => go(`/t/${t.id}/r/${r.id}`)}>
                 <div className="grow">
                   <div className="strong">{ev.name}</div>
                   <div className="small muted">{n === 1 ? '1 competitor' : `${n} competitors`}</div>

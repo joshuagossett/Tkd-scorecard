@@ -67,7 +67,7 @@ export function TournamentView({ db, tournament: t }: { db: Db; tournament: Tour
                 <div className="grow">
                   <div className="strong">{m.name}</div>
                   <div className="small muted">
-                    {m.event} · {m.ring}
+                    {m.event}, {m.ring}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
@@ -93,11 +93,11 @@ export function TournamentView({ db, tournament: t }: { db: Db; tournament: Tour
                   <div className="grow">
                     <div className="strong">{g.label || 'Untitled ring'}</div>
                     <div className="small muted">
-                      {only ? `${eventInfo(only.event).name} only · ` : ''}
+                      {only ? `${eventInfo(only.event).name} only, ` : ''}
                       {withPeople.length === 0
                         ? 'No competitors yet'
                         : `${withPeople.length} of ${g.rings.length} event${g.rings.length === 1 ? '' : 's'} with competitors`}
-                      {g.rings.some((r) => !r.earnsPoints) ? ' · recreational' : ''}
+                      {g.rings.some((r) => !r.earnsPoints) ? ', recreational' : ''}
                     </div>
                   </div>
                   {withPeople.length === 0 ? (

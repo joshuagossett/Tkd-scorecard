@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// `base` is set by the GitHub Pages workflow (for example /ata-scorekeeper/). Locally it is "/".
+// `base` is set by the GitHub Pages workflow (for example /Tkd-scorecard/). Locally it is "/".
 const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
@@ -16,11 +16,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.png'],
       manifest: {
-        name: 'ATA Scorekeeper',
-        short_name: 'Scorekeeper',
+        name: 'TKD Scorecard',
+        short_name: 'TKD Scorecard',
         description: 'Score keeping for ATA Songahm Taekwondo tournaments.',
-        theme_color: '#0b1f3a',
-        background_color: '#0b1f3a',
+        theme_color: '#14161a',
+        background_color: '#14161a',
         display: 'standalone',
         orientation: 'portrait',
         start_url: base,

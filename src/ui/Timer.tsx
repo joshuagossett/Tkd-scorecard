@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from 'react';
 import { clockSeconds, formatClock } from './clock';
 import { Field } from './common';
+import { Led } from './Led';
 
 interface ClockState {
   /** Time left while stopped. */
@@ -92,8 +93,8 @@ export function Timer({ id, title, defaultSeconds = 120 }: Props) {
   return (
     <div className={`timer ${running ? 'run' : ''} ${c.expired ? 'over' : ''}`}>
       {title ? <div className="timer-title">{title}</div> : null}
-      <div className="timer-face" aria-live="off">
-        {formatClock(ms)}
+      <div className="led-panel">
+        <Led className="timer-led" text={formatClock(ms)} label={`Clock ${formatClock(ms)}`} />
       </div>
       {c.expired ? <div className="timer-note">Time!</div> : null}
       <div className="row">
