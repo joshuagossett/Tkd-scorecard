@@ -1,0 +1,64 @@
+# ATA Scorekeeper
+
+A phone-friendly score keeper for ATA Songahm Taekwondo tournaments. Parents enter the competitors in a ring, score them as the judges call the scores, and the app keeps the leaderboard, runs the tie-break procedure, and works out placements and class points. It follows the **2026-27 ATA Tournament Rules**.
+
+It is a web app that installs on the home screen (a PWA), so one codebase works on iPhone and Android with no app store. After the first visit it works without Wi-Fi, which matters in a gym.
+
+> Unofficial parent and fan tool. Official results are always the ones posted by tournament staff.
+
+## Stage 1 (this version): local scorekeeping
+
+Everything is stored on the phone. Nothing is sent anywhere.
+
+- **Tournaments** with a date, location and class (AAA, AA, A+, A, B, C). The class sets the 1st/2nd/3rd points.
+- **All eight events**: Traditional Forms, Traditional Weapons, Combat Weapons Sparring, Traditional Point Sparring, Creative Forms, Creative Weapons, Xtreme Forms, Xtreme Weapons.
+- **Forms-style events** (six of them)
+  - Score entry in the order the center judge calls it: Judge A, Center, Judge B (1-9; the center judge alone may give a 0 for an incomplete form or a Creative/Xtreme penalty).
+  - Weapon events: a counter for dropped weapons and incorrect pickups (each takes 1 point from every judge; the lowest score is 1).
+  - Rings of 4 or more: leaderboard sorted by total, ties for 1st-3rd run off with the guided tie-break (the 2-way, 3-way and 4-way procedures from the rulebook, including the "judge stays consistent" rule).
+  - Rings of 2 or 3: judges point instead of scoring. 1st, 2nd and 3rd are recorded as 9, 8 and 7 from every judge.
+  - A ring of 1: 9-9-9.
+- **Sparring events**
+  - Bracket builder with the ATA bye calculator and bye priority (World, District/Pan-Am, State champions, then random), same-school separation in round one, and a way to swap competitors by hand.
+  - Match scoring: +1/+2/+3, a calculator for the three judges' Point / No Point / No See calls, warnings (non-contact and contact), dropped weapons in combat sparring, disqualification, sudden victory, undo.
+  - First to 5 (point sparring) or 10 (combat weapons). Finalists take 1st and 2nd, and the semifinal losers meet for 3rd.
+- **Class points** for each placement, with a hand-entered override for a ring that needs different points.
+- **Saved competitors** that carry from tournament to tournament. Star yours (★) and their results collect at the top of each tournament.
+- **Backup and restore** as a file, because the data lives only on the phone.
+
+## Using it on a phone
+
+1. Open the app address in Safari (iPhone) or Chrome (Android).
+2. iPhone: Share, then **Add to Home Screen**. Android: menu, then **Install app**.
+3. Open it from the home screen. After the first visit it also works offline.
+
+## Roadmap
+
+| Stage | What | Status |
+| --- | --- | --- |
+| 1 | Local scorekeeping on one phone | **Built** |
+| 2 | A code per ring so several parents can enter scores together and everyone sees the same leaderboard live | Designed for, not built (see `docs/ROADMAP.md`) |
+| 3 | Judges enter scores directly, with live updates for parents and followers at home (needs ATA to be on board) | Not started |
+| 4 | Video: local clips tied to competitors, then iPads at the rings for livestreaming | Not started |
+
+## Rules the app applies
+
+See `docs/RULES_NOTES.md` for each rule, where it lives in the code, and the places where the rulebook is unclear and a judgment call was made. Please read the "Things to confirm" list there.
+
+## For developers
+
+```bash
+npm install
+npm run dev        # local dev server
+npm test           # 78 tests of the scoring engine and results logic
+npm run build      # production build in dist/
+```
+
+- `src/engine/` is plain TypeScript with no browser code: forms scoring, the run-off state machine, class points, sparring matches, brackets and byes. It is tested against the examples in the rulebook (the four point-calling examples, the 3-way and 4-way tie-break diagrams, the bye calculator table).
+- `src/store/` is the data model, local storage, and the functions that turn raw entries into standings.
+- `src/ui/` is the React screens.
+- Every change to the data goes through `mutate()` in `src/store/store.ts`, and every record has a stable id. That is the seam where Stage 2 live sync plugs in.
+
+### Publishing
+
+`.github/workflows/deploy.yml` builds and tests the app and publishes it to GitHub Pages on every push to `main`. In the repository settings, set **Pages → Source** to **GitHub Actions**. Note: GitHub Pages from a private repository needs a paid GitHub plan; on a free plan the repository has to be public (the app contains no secrets) or the build can be hosted elsewhere (Cloudflare Pages, Netlify, Vercel).

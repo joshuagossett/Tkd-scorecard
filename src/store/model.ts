@@ -1,0 +1,83 @@
+import type { Bracket, ByeTier, MatchEvent } from '../engine';
+import type { EventKind, FormsPerformance, PointsTriple, RunoffState, TournamentClass } from '../engine';
+
+/**
+ * Data model. Every record has a stable id so Stage 2 (ring-code live sync) can merge records
+ * from several phones: entities are keyed by id, and ring contents are plain data that can be
+ * sent over the wire as they are.
+ */
+
+/** Saved roster, reused across tournaments. */
+export interface Competitor {
+  id: string;
+  name: string;
+  school: string;
+  /** Marks "my" competitors so their results float to the top of the tournament summary. */
+  mine?: boolean;
+}
+
+/** A competitor entered in one ring. */
+export interface Entrant {
+  id: string;
+  name: string;
+  school: string;
+  /** Link back to the saved roster when picked from it. */
+  competitorId?: string;
+  /** Did not show. Not counted toward ring size. */
+  scratched?: boolean;
+  /** Champion dobok bye preference (sparring brackets). */
+  byeTier?: ByeTier;
+  titleYear?: number;
+}
+
+export interface EntrantPerformance extends FormsPerformance {
+  /** Single or pointing ring: the form was incomplete (center judge 0). */
+  incomplete?: boolean;
+}
+
+export interface RunoffRecord {
+  state?: RunoffState;
+  /** Order entered by hand when the run-off was seen at the ring but not voted on in the app. */
+  manualOrder?: string[];
+}
+
+export interface Ring {
+  id: string;
+  event: EventKind;
+  /** For example "Ring 4, Boys 8-9 Black Belt". */
+  label: string;
+  /** Champion divisions earn points. Recreational divisions do not. */
+  earnsPoints: boolean;
+  pointsOverride: PointsTriple | null;
+  entrants: Entrant[];
+
+  // Forms-style events
+  performances: Record<string, EntrantPerformance>;
+  runoffs: Record<string, RunoffRecord>;
+
+  // Sparring events
+  bracket: Bracket | null;
+  matches: Record<string, MatchEvent[]>;
+
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  /** ISO date, yyyy-mm-dd */
+  date: string;
+  location: string;
+  cls: TournamentClass;
+  rings: Ring[];
+  createdAt: number;
+}
+
+export interface Db {
+  version: 1;
+  /** Random id for this phone. Stage 2 uses it to tell devices apart when merging. */
+  deviceId: string;
+  competitors: Competitor[];
+  tournaments: Tournament[];
+}
