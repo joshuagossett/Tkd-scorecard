@@ -485,6 +485,82 @@ textarea.input {
   grid-column: span 3;
   font-size: 16px;
 }
+.pad button:disabled {
+  opacity: 0.4;
+}
+
+/* Collapsible card header */
+.collapse {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  min-height: 32px;
+  cursor: pointer;
+}
+.collapse .chev {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Countdown timer */
+.timer {
+  background: #f6f8fb;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+.timer-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.timer-face {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+.timer.run .timer-face {
+  color: var(--good);
+}
+.timer.over .timer-face,
+.timer.over .timer-note {
+  color: var(--red);
+}
+.timer.over {
+  animation: timer-flash 1s ease-in-out 3;
+}
+.timer-note {
+  font-weight: 800;
+  font-size: 16px;
+}
+.timer-set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+@keyframes timer-flash {
+  50% {
+    background: #fde3e7;
+  }
+}
 
 .stepper {
   display: flex;

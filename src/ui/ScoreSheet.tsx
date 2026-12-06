@@ -56,11 +56,11 @@ export function ScoreSheet({ tid, ring, entrant, onClose }: Props) {
             {n}
           </button>
         ))}
-        {active === 'C' ? (
-          <button className="zero" onClick={() => press(0)}>
-            0 — {info.penaltyStyle ? 'penalty or incomplete (center judge only)' : 'incomplete form (center judge only)'}
-          </button>
-        ) : null}
+        <button className="zero" disabled={active !== 'C'} onClick={() => press(0)}>
+          {active === 'C'
+            ? `0 — ${info.penaltyStyle ? 'penalty or incomplete form' : 'incomplete form'}`
+            : '0 — center judge only'}
+        </button>
       </div>
 
       {info.weapon ? (

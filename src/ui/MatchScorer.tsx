@@ -7,10 +7,7 @@ import {
   endRegulation,
   noncontactWarning,
   replay,
-  resolvePointCall,
-  setWinnerManually,
   undoLast,
-  type JudgeCall,
   type MatchState,
   type Side,
 } from '../engine';
@@ -18,6 +15,7 @@ import type { Entrant, Ring } from '../store/model';
 import { applyMatchEvents, sparModeFor } from '../store/ops';
 import { mutateRing } from '../store/store';
 import { Banner, Sheet } from './common';
+import { Timer } from './Timer';
 
 interface Props {
   tid: string;
@@ -29,29 +27,11 @@ interface Props {
   onClose: () => void;
 }
 
-const CALLS: { value: string; label: string }[] = [
-  { value: 'r1', label: '1 Red' },
-  { value: 'r2', label: '2 Red' },
-  { value: 'r3', label: '3 Red' },
-  { value: 'w1', label: '1 White' },
-  { value: 'w2', label: '2 White' },
-  { value: 'w3', label: '3 White' },
-  { value: 'np', label: 'No point' },
-  { value: 'ns', label: 'No see' },
-];
-
-function toCall(v: string): JudgeCall {
-  if (v === 'np') return { kind: 'nopoint' };
-  if (v === 'ns') return { kind: 'nosee' };
-  return { kind: 'point', side: v[0] === 'r' ? 'red' : 'white', value: Number(v[1]) as 1 | 2 | 3 };
-}
-
 export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClose }: Props) {
   const mode = sparModeFor(ring.event);
   const events = ring.matches[matchId] ?? [];
   const state: MatchState = replay(mode, events);
   const [menu, setMenu] = useState<Side | null>(null);
-  const [calls, setCalls] = useState<string[]>(['ns', 'ns', 'ns']);
   const [notice, setNotice] = useState<string | null>(null);
 
   const commit = (next: MatchState) => {
@@ -68,7 +48,6 @@ export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClos
 
   const done = !!state.winner;
   const nameOf = (s: Side) => (s === 'red' ? red.name : white.name);
-  const result = resolvePointCall(calls.map(toCall));
 
   const flags = (s: Side) => {
     const side = state[s];
@@ -104,6 +83,8 @@ export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClos
         First to {state.target} wins. 2-minute match; a tie at time goes to sudden victory (next point wins).
       </div>
 
+      <Timer id={`match:${ring.id}:${matchId}`} title="Match clock" defaultSeconds={120} />
+
       {state.suddenVictory && !done ? <Banner tone="warn">Sudden victory: the next point wins the match.</Banner> : null}
       {done ? (
         <Banner tone="good">
@@ -127,51 +108,11 @@ export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClos
         </button>
       </div>
 
-      <details className="guide">
-        <summary>Calling points from the three judges</summary>
-        <div className="stack" style={{ marginTop: 8 }}>
-          {['Judge 1', 'Center', 'Judge 2'].map((label, i) => (
-            <div className="row" key={label}>
-              <div style={{ width: 70 }} className="small strong">
-                {label}
-              </div>
-              <select
-                className="input"
-                value={calls[i]}
-                onChange={(e) => setCalls((c) => c.map((x, k) => (k === i ? e.target.value : x)))}
-              >
-                {CALLS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-          <div className="banner">
-            {result ? `Result: ${result.points} point${result.points > 1 ? 's' : ''} to ${result.side === 'red' ? red.name : white.name} (${result.side})` : 'No point. There is no majority of the judges who saw it.'}
-          </div>
-          <button className="btn primary" disabled={done || !result} onClick={() => result && attempt(() => awardPoints(state, result.side, result.points))}>
-            Apply this call
-          </button>
-          <div className="tiny muted">A judge who calls No See is left out of the vote. When judges call different values, the highest value that a majority reached is awarded.</div>
-        </div>
-      </details>
-
-      {!done ? (
-        <div className="row wrap">
-          <button className="btn small" onClick={() => attempt(() => setWinnerManually(state, 'red'))}>
-            Red won (enter result)
-          </button>
-          <button className="btn small" onClick={() => attempt(() => setWinnerManually(state, 'white'))}>
-            White won (enter result)
-          </button>
-        </div>
-      ) : (
+      {done ? (
         <button className="btn primary" onClick={onClose}>
           Done
         </button>
-      )}
+      ) : null}
 
       {menu ? (
         <Sheet title={`${nameOf(menu)} (${menu})`} onClose={() => setMenu(null)}>

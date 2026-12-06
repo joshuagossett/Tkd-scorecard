@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { JUDGE_FOCUS, JUDGE_NAME, JUDGES, eventInfo, pointsTable, type TournamentClass } from '../engine';
-import { computeForms, ordinal, type FormsRow } from '../store/derive';
+import { computeForms, type FormsRow } from '../store/derive';
 import type { Db, Entrant, Ring } from '../store/model';
 import { patchPerformance } from '../store/ops';
 import { Banner, Chip } from './common';
 import { EntrantsEditor } from './EntrantsEditor';
+import { ResultsCard } from './ResultsCard';
 import { RunoffPanel } from './RunoffPanel';
 import { ScoreSheet } from './ScoreSheet';
+import { Timer } from './Timer';
 
 interface Props {
   db: Db;
@@ -26,7 +28,6 @@ export function FormsRing({ db, tid, cls, ring }: Props) {
     <>
       <div className="card">
         <div className="row wrap spread">
-          <div className="strong">{info.name}</div>
           <div className="row wrap">
             <Chip tone="blue">
               {s.mode === 'single' ? '1 competitor' : s.mode === 'pointing' ? `${s.ringSize} competitors, pointing` : s.mode === 'scored' ? `${s.ringSize} competitors, scored 1-9` : 'No competitors yet'}
@@ -41,9 +42,15 @@ export function FormsRing({ db, tid, cls, ring }: Props) {
         <JudgeGuide ring={ring} />
       </div>
 
+      {info.penaltyStyle ? <Timer id={`perf:${ring.id}`} title="Performance timer (2-minute limit)" defaultSeconds={120} /> : null}
+
       {s.mode === 'scored' && scoredCount < 3 ? (
         <Banner tone="warn">The first three competitors perform before any scores are given. That gives the judges a basis for their scores. Scores can be entered in any order.</Banner>
       ) : null}
+
+      {s.mode !== 'empty' ? <Leaderboard rows={s.rows} complete={s.complete} mode={s.mode} /> : null}
+
+      <EntrantsEditor db={db} tid={tid} ring={ring} />
 
       {s.mode === 'single' ? <SingleCard tid={tid} ring={ring} row={s.rows[0]} /> : null}
 
@@ -85,9 +92,15 @@ export function FormsRing({ db, tid, cls, ring }: Props) {
         ),
       )}
 
-      {s.mode !== 'empty' ? <Leaderboard rows={s.rows} complete={s.complete} mode={s.mode} /> : null}
-
-      <EntrantsEditor db={db} tid={tid} ring={ring} />
+      {s.mode !== 'empty' ? (
+        <ResultsCard
+          complete={s.complete}
+          waiting="Places and points are final once everyone is scored and any ties are run off."
+          rows={s.rows
+            .filter((r) => r.place && r.place <= 3)
+            .map((r) => ({ id: r.entrant.id, place: r.place as number, name: r.entrant.name, school: r.entrant.school, points: r.points }))}
+        />
+      ) : null}
 
       {scoring ? <ScoreSheet key={scoring.id} tid={tid} ring={ring} entrant={scoring} onClose={() => setScoring(null)} /> : null}
     </>
@@ -179,7 +192,6 @@ function Leaderboard({ rows, complete, mode }: { rows: FormsRow[]; complete: boo
               </th>
             ))}
             <th className="total">Total</th>
-            <th className="num">Pts</th>
           </tr>
         </thead>
         <tbody>
@@ -202,21 +214,12 @@ function Leaderboard({ rows, complete, mode }: { rows: FormsRow[]; complete: boo
                   </td>
                 ))}
                 <td className="total">{r.total ?? ''}</td>
-                <td className="num">{complete && r.points ? r.points : complete && r.place && r.place <= 3 ? 0 : ''}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
       {mode === 'scored' && !complete ? <div className="tiny muted" style={{ marginTop: 6 }}>Places are final once everyone is scored and any ties are run off.</div> : null}
-      {rows.some((r) => r.place && r.place <= 3 && complete) ? (
-        <div className="tiny muted" style={{ marginTop: 6 }}>
-          {rows
-            .filter((r) => r.place && r.place <= 3)
-            .map((r) => `${ordinal(r.place as number)} ${r.entrant.name}`)
-            .join('  ·  ')}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { buildBracket, byesNeeded, eventInfo, nextPowerOfTwo, pointsTable, swapFirstRoundSlots, type Bracket, type BracketMatch, type TournamentClass } from '../engine';
-import { computeSpar, ordinal } from '../store/derive';
+import { computeSpar } from '../store/derive';
 import type { Db, Entrant, Ring } from '../store/model';
 import { mutateRing } from '../store/store';
 import { Banner, Chip } from './common';
 import { EntrantsEditor } from './EntrantsEditor';
 import { MatchScorer } from './MatchScorer';
+import { ResultsCard } from './ResultsCard';
 import { confirmDialog } from './confirm';
 
 interface Props {
@@ -106,6 +107,13 @@ export function SparRing({ db, tid, cls, ring }: Props) {
     );
   };
 
+  const roundCard = (b: Bracket, r: number) => (
+    <div className="bracket-round card" key={r}>
+      <h3>{roundLabel(b, r)}</h3>
+      <div className="stack">{b.rounds[r].map((m) => matchCard(m, roundLabel(b, r).toLowerCase()))}</div>
+    </div>
+  );
+
   const openMatch = open && bracket ? (open === 'third' ? bracket.thirdPlace : bracket.rounds.flat().find((m) => m.id === open)) : null;
   const openLabel = open === 'third' ? '3rd place match' : openMatch ? roundLabel(bracket as Bracket, openMatch.round) : '';
 
@@ -113,7 +121,6 @@ export function SparRing({ db, tid, cls, ring }: Props) {
     <>
       <div className="card">
         <div className="row wrap spread">
-          <div className="strong">{info.name}</div>
           <div className="row wrap">
             <Chip tone="blue">{s.ringSize} competitors</Chip>
             <Chip>
@@ -142,11 +149,13 @@ export function SparRing({ db, tid, cls, ring }: Props) {
         </details>
       </div>
 
+      <EntrantsEditor db={db} tid={tid} ring={ring} showBye locked={!!bracket} />
+
       {!bracket ? (
         <div className="card">
           <h2>Bracket</h2>
           {active.length < 1 ? (
-            <div className="muted small">Add competitors below, then build the bracket.</div>
+            <div className="muted small">Add the competitors in the list above, then build the bracket.</div>
           ) : (
             <div className="stack">
               <div className="small">
@@ -184,55 +193,29 @@ export function SparRing({ db, tid, cls, ring }: Props) {
             </div>
           </div>
 
-          {bracket.rounds.map((round, r) => (
-            <div className="bracket-round card" key={r}>
-              <h3>{roundLabel(bracket, r)}</h3>
-              <div className="stack">
-                {round.map((m) => matchCard(m, roundLabel(bracket, r).toLowerCase()))}
-              </div>
-            </div>
-          ))}
+          {bracket.rounds.slice(0, -1).map((_, r) => roundCard(bracket, r))}
 
+          {/* The 3rd place match is played before the final. */}
           {bracket.thirdPlace ? (
             <div className="bracket-round card">
               <h3>3rd place match</h3>
               {matchCard(bracket.thirdPlace, '3rd place')}
             </div>
           ) : null}
+
+          {roundCard(bracket, bracket.rounds.length - 1)}
         </>
       )}
 
       {bracket ? (
-        <div className="card">
-          <div className="row spread">
-            <h2 style={{ margin: 0 }}>Results</h2>
-            {s.complete ? <Chip tone="good">Final</Chip> : <Chip tone="warn">In progress</Chip>}
-          </div>
-          <table className="lb" style={{ marginTop: 6 }}>
-            <tbody>
-              {s.results
-                .filter((r) => r.place)
-                .map((r) => (
-                  <tr key={r.entrant.id} className={`medal-${r.place}`}>
-                    <td className="place">{ordinal(r.place as number)}</td>
-                    <td>
-                      <div className="nm">{r.entrant.name}</div>
-                      <div className="tiny muted">{r.entrant.school}</div>
-                    </td>
-                    <td className="num">{s.complete ? `${r.points} pts` : ''}</td>
-                  </tr>
-                ))}
-              {s.results.every((r) => !r.place) ? (
-                <tr>
-                  <td className="muted small">Places appear as the matches are decided.</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+        <ResultsCard
+          complete={s.complete}
+          waiting="Places appear as the matches are decided."
+          rows={s.results
+            .filter((r) => r.place)
+            .map((r) => ({ id: r.entrant.id, place: r.place as number, name: r.entrant.name, school: r.entrant.school, points: r.points }))}
+        />
       ) : null}
-
-      <EntrantsEditor db={db} tid={tid} ring={ring} showBye locked={!!bracket} />
 
       {openMatch && openMatch.red && openMatch.white && byId.get(openMatch.red) && byId.get(openMatch.white) ? (
         <MatchScorer
