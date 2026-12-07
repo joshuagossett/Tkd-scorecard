@@ -50,6 +50,21 @@ Judgment calls in the importer (please confirm):
 6. **Small divisions are not combined.** The rulebook has rules for combining small black belt rank groups; the app does not apply them yet.
 7. **One-Steps entries are skipped** because One-Steps is not built.
 
+## Randomize competitors (`src/store/randomize.ts`)
+
+| Rule or choice | Source | Where |
+| --- | --- | --- |
+| The first three competitors perform before any scores are given | Rulebook (shown on the event screen) | `ui/FormsRing.tsx` |
+| A competitor is in the first three of at most one traditional event (Forms, Weapons) and at most one creative/extreme event (Creative Forms, Creative Weapons, Xtreme Forms, Xtreme Weapons). One of each is allowed. | Tournament director's rule, not the rulebook's | `randomize.ts` `ORDER_GROUP`, `randomizeOrders` |
+
+Judgment calls (please confirm):
+
+1. **Sparring is not shuffled.** Combat Weapons and Point Sparring have no running order. The bracket is drawn at random when it is built, so the first-three rule does not apply to them.
+2. **Events with scores are left alone**, and their first three still count against the rule for the other events in the group.
+3. **Too few competitors.** With 3 people in both traditional events, or fewer than 12 in all four creative/extreme events, the rule cannot be met. The app uses the fewest repeats, spreads them across different people, and lists who is repeated.
+4. **Scratched competitors** go to the end of the order.
+5. **"The same competitor"** means the same name and school, so it works across events even if the entries were added in different ways.
+
 ## Things to confirm
 
 1. **Class A points.** The rulebook marks "full points regardless of ring size" as `[CONFIRM]` for Class A. The app gives A (and B, A+, AA, AAA) full points in any ring size. Only Class C is reduced for small rings.

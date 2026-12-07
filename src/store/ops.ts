@@ -1,5 +1,6 @@
 import {
   clearResult,
+  eventInfo,
   findMatch,
   recordResult,
   replay,
@@ -10,7 +11,8 @@ import {
 import type { PlannedRing } from '../importer/plan';
 import { makeRingCode, takenCodes } from './codes';
 import type { Competitor, Db, Entrant, EntrantPerformance, Ring } from './model';
-import { getDb, mutate, mutateRing, newRing, uid } from './store';
+import { GROUP_NAME, ORDER_GROUP, randomizeOrders, type OrderEvent } from './randomize';
+import { getDb, mutate, mutateRing, newRing, ringsInGroup, uid } from './store';
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -193,4 +195,68 @@ export function importRings(tid: string, planned: PlannedRing[]): { created: num
     }
   });
   return { created, skipped };
+}
+
+
+/** Has anything been scored in this event? Its running order is then left alone. */
+export function hasStarted(ring: Ring): boolean {
+  return Object.keys(ring.performances).length > 0 || Object.keys(ring.runoffs).length > 0;
+}
+
+export interface RandomizeReport {
+  /** Events whose order was changed. */
+  shuffled: number;
+  /** Events left alone because they already have scores. */
+  locked: string[];
+  /** People who could not be kept out of the first three of two events in the same group. */
+  clashes: { name: string; group: string; events: string[] }[];
+}
+
+/** The events of a ring that have a running order and at least two competitors, and whether each is already scored. */
+export function randomizable(rings: Ring[]): { ring: Ring; locked: boolean }[] {
+  return rings
+    .filter((r) => ORDER_GROUP[r.event] && r.entrants.filter((e) => !e.scratched).length >= 2)
+    .map((ring) => ({ ring, locked: hasStarted(ring) }));
+}
+
+const personKey = (e: Entrant) => `${norm(e.name)}|${norm(e.school)}`;
+
+/**
+ * Shuffle the running order of every event in a ring that has no scores yet, keeping each competitor in the
+ * first three of at most one traditional event and at most one creative/extreme event (see `randomize.ts`).
+ * Sparring events are not touched: their order is drawn when the bracket is built.
+ */
+export function randomizeRing(tid: string, gid: string, rng: () => number = Math.random): RandomizeReport {
+  const report: RandomizeReport = { shuffled: 0, locked: [], clashes: [] };
+  mutate((d) => {
+    const t = d.tournaments.find((x) => x.id === tid);
+    if (!t) return;
+    const rings = ringsInGroup(t, gid).filter((r) => ORDER_GROUP[r.event]);
+    const names = new Map<string, string>();
+    const events: OrderEvent[] = rings.map((r) => {
+      const active = r.entrants.filter((e) => !e.scratched);
+      for (const e of active) if (!names.has(personKey(e))) names.set(personKey(e), e.name);
+      return { kind: r.event, entries: active.map((e) => ({ id: e.id, who: personKey(e) })), locked: hasStarted(r) };
+    });
+    const result = randomizeOrders(events, rng);
+    for (const r of rings) {
+      const order = result.orders.get(r.event);
+      const active = r.entrants.filter((e) => !e.scratched);
+      if (active.length < 2) continue;
+      if (!order) {
+        report.locked.push(eventInfo(r.event).name);
+        continue;
+      }
+      const byId = new Map(r.entrants.map((e) => [e.id, e]));
+      r.entrants = [...order.map((id) => byId.get(id) as Entrant), ...r.entrants.filter((e) => e.scratched)];
+      r.updatedAt = Date.now();
+      report.shuffled++;
+    }
+    report.clashes = result.clashes.map((c) => ({
+      name: names.get(c.who) ?? c.who,
+      group: GROUP_NAME[c.group],
+      events: c.events.map((k) => eventInfo(k).name),
+    }));
+  });
+  return report;
 }

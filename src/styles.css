@@ -948,3 +948,8 @@ hr.sep {
   color: var(--blue);
   font-weight: 650;
 }
+
+.banner ul.plain {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

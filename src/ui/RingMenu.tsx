@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { EVENTS } from '../engine';
 import { ringStatus, activeEntrants } from '../store/derive';
 import type { Tournament } from '../store/model';
+import { randomizable, randomizeRing, type RandomizeReport } from '../store/ops';
 import { addMissingEvents, ensureRingCode, mutate, ringsInGroup } from '../store/store';
 import { Banner, Chip, Field, Sheet } from './common';
 import { go } from './router';
@@ -10,6 +11,7 @@ import { confirmDialog } from './confirm';
 /** The main menu of one ring: its eight events. Tap an event to add its competitors and score it. */
 export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: string }) {
   const [editing, setEditing] = useState(false);
+  const [report, setReport] = useState<RandomizeReport | null>(null);
   const rings = ringsInGroup(t, gid);
   const first = rings[0];
   useEffect(() => {
@@ -20,6 +22,17 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
   // Only rings made by the first version are missing events. Rings from a spreadsheet hold just the four events of their kind.
   const legacy = rings.some((r) => !r.groupId);
   const missing = legacy ? EVENTS.filter((ev) => !rings.some((r) => r.event === ev.kind)) : [];
+
+  const shufflable = randomizable(rings);
+  const toShuffle = shufflable.filter((x) => !x.locked).length;
+  const randomize = async () => {
+    const scored = shufflable.length - toShuffle;
+    const message =
+      `Mix up the order of competitors in ${toShuffle === 1 ? '1 event' : `${toShuffle} events`}? This replaces the order you set.` +
+      (scored > 0 ? ` ${scored === 1 ? '1 event already has scores and is' : `${scored} events already have scores and are`} left as it is.` : '');
+    if (!(await confirmDialog(message, 'Randomize'))) return;
+    setReport(randomizeRing(t.id, gid));
+  };
 
   return (
     <div className="page">
@@ -46,6 +59,12 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
           </div>
         ) : null}
       </div>
+
+      <button className="btn block" disabled={toShuffle === 0} onClick={randomize}>
+        Randomize competitors
+      </button>
+      {toShuffle === 0 && !report ? <div className="small muted">Add at least two competitors to an event to randomize its order.</div> : null}
+      {report ? <RandomizeResult report={report} /> : null}
 
       <div className="card">
         <h2>Events</h2>
@@ -133,5 +152,30 @@ function RingGroupSettings({ tournament, gid, onClose }: { tournament: Tournamen
         Delete ring
       </button>
     </Sheet>
+  );
+}
+
+
+function RandomizeResult({ report }: { report: RandomizeReport }) {
+  const events = report.shuffled === 1 ? '1 event' : `${report.shuffled} events`;
+  return (
+    <Banner tone={report.clashes.length > 0 ? 'warn' : 'good'}>
+      <div className="strong">Randomized {events}.</div>
+      {report.clashes.length === 0 ? (
+        <div>Nobody is in the first three of more than one traditional event or more than one creative/extreme event.</div>
+      ) : (
+        <>
+          <div>There are not enough competitors to keep everyone apart. These people are in the first three of more than one event:</div>
+          <ul className="plain">
+            {report.clashes.map((c) => (
+              <li key={`${c.name}|${c.group}`}>
+                {c.name}: {c.events.join(' and ')}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {report.locked.length > 0 ? <div>Left as it was because it already has scores: {report.locked.join(', ')}.</div> : null}
+    </Banner>
   );
 }

@@ -23,6 +23,7 @@ Everything is stored on the phone. Nothing is sent anywhere.
   - Match scoring: +1/+2/+3 on scoreboard-style digits, a match clock (start, stop, reset to any minutes and seconds), warnings (non-contact and contact), dropped weapons in combat sparring, disqualification, sudden victory, undo.
   - First to 5 (point sparring) or 10 (combat weapons). Finalists take 1st and 2nd, and the semifinal losers meet for 3rd.
 - **Import from a spreadsheet.** On a tournament, choose the registration sheet (.xlsx or .csv). It is read on the phone and not uploaded. If the sheet has a ring code for each person (as the HU Lee Classic sheet does), the app follows it: one ring per code, Creative/Xtreme as their own rings, each person entered only in the events they ticked, and a preview where you search by name and check just the rings you want. If the sheet has no ring codes, the app builds the divisions from gender, age and rank (12 or fewer in a ring, a random equal split above that, and Creative/Xtreme pooled into one ring per division until it passes 10). Importing the same file again skips rings already added.
+- **Randomize competitors** at the top of a ring. It mixes up the running order of the six forms-style events and keeps each competitor in the first three of at most one traditional event (Forms or Weapons) and at most one creative/extreme event. Events that already have scores are left alone. If a ring is too small to keep everyone apart, it says who is repeated.
 - **A ring code on every ring** (for example `K7Q2`), made automatically and ready for Stage 2.
 - **Class points** for each placement, with a hand-entered override for a ring that needs different points.
 - **Saved competitors** that carry from tournament to tournament. Star yours (★) and their results collect at the top of each tournament.
@@ -52,7 +53,7 @@ See `docs/RULES_NOTES.md` for each rule, where it lives in the code, and the pla
 ```bash
 npm install
 npm run dev        # local dev server
-npm test           # 138 tests of the scoring engine, results logic and ring setup
+npm test           # 157 tests of the scoring engine, results logic and ring setup
 npm run build      # production build in dist/
 ```
 

@@ -35,7 +35,7 @@ export function App() {
     const first = t ? ringsInGroup(t, route.gid)[0] : undefined;
     title = first?.label || 'Ring';
     backTo = `/t/${route.tid}`;
-    body = t && first ? <RingMenu tournament={t} gid={route.gid} /> : <NotFound />;
+    body = t && first ? <RingMenu key={route.gid} tournament={t} gid={route.gid} /> : <NotFound />;
   } else if (route.name === 'ring') {
     const t = findTournament(db, route.tid);
     const ring = findRing(db, route.tid, route.rid);
