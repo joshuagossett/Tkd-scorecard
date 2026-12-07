@@ -2,7 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { editionFor } from './src/edition';
+import { editionFor } from './src/edition.ts';
 
 // `base` is set by the GitHub Pages workflow (for example /Tkd-scorecard/). Locally it is "/".
 const base = process.env.BASE_PATH ?? '/';
