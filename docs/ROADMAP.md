@@ -6,7 +6,7 @@
 - All changes go through `mutate()` / `mutateRing()` in `src/store/store.ts`.
 - All standings and results are **derived** from raw entries in `src/store/derive.ts`. Nothing computed is stored, so two phones that hold the same entries always show the same leaderboard.
 
-## Stage 2: live rings (built)
+## Stage 2: live rings (published as TKD Parents and TKD Live)
 
 Design and decisions: `docs/superpowers/plans/2026-12-07-live-rings.md`. Publishing the service: `server/README.md`.
 

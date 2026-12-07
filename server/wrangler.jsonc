@@ -3,6 +3,8 @@
   // The name must match the Worker's name in the Cloudflare dashboard.
   "name": "tkd-scorecard-sync",
   "main": "src/index.ts",
+  // The Parents and Live versions of the app, built into public/ when this folder is installed.
+  "assets": { "directory": "./public" },
   "compatibility_date": "2026-06-01",
   "durable_objects": {
     "bindings": [

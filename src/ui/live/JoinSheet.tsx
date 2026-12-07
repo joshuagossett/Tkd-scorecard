@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { versionFor, type Edition } from '../../edition';
 import { getDb, groupIdOf, mutate } from '../../store/store';
 import { ShareError, joinRing } from '../../sync/api';
+import { EDITION } from '../../sync/config';
 import { recordJoin } from '../../sync/local';
 import { Banner, Field, Sheet } from '../common';
 import { go } from '../router';
@@ -21,6 +23,8 @@ export function JoinSheet({ onClose }: { onClose: () => void }) {
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Set when the code belongs to a ring shared by the other online version. */
+  const [elsewhere, setElsewhere] = useState<Edition | null>(null);
   const ready = code.length >= 4 && (!keeper || pin.length === 6);
 
   const join = async () => {
@@ -32,8 +36,13 @@ export function JoinSheet({ onClose }: { onClose: () => void }) {
     }
     setBusy(true);
     setError(null);
+    setElsewhere(null);
     try {
       const joined = await joinRing(code, keeper ? pin : undefined);
+      if (joined.mode !== EDITION.shareMode) {
+        setElsewhere(versionFor(joined.mode));
+        return setBusy(false);
+      }
       let at: { tid: string; gid: string } | null = null;
       mutate((d) => {
         at = recordJoin(d, joined);
@@ -63,16 +72,23 @@ export function JoinSheet({ onClose }: { onClose: () => void }) {
           onKeyDown={(e) => e.key === 'Enter' && join()}
         />
       </Field>
-      <label className="check">
-        <input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} />
-        I am a backup scorekeeper and have the PIN
-      </label>
+      {EDITION.shareMode === 'official' ? (
+        <label className="check">
+          <input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} />
+          I am a backup scorekeeper and have the PIN
+        </label>
+      ) : null}
       {keeper ? (
         <Field label="Scorekeeper PIN">
           <input className="input" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && join()} />
         </Field>
       ) : null}
       {error ? <Banner tone="warn">{error}</Banner> : null}
+      {elsewhere ? (
+        <Banner tone="warn">
+          That ring is in the other version of the app. Open <a href={`/${elsewhere.path}/`}>{elsewhere.shortName}</a> and join with the same code.
+        </Banner>
+      ) : null}
       <button className="btn primary" disabled={!ready || busy} onClick={join}>
         {busy ? 'Joining…' : 'Join ring'}
       </button>

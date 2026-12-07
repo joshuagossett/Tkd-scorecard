@@ -1,0 +1,34 @@
+name: Check live service
+
+# Cloudflare publishes the service and its two apps on every push to main. This confirms they are up and working.
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', 'src/**', 'scripts/**', '.github/workflows/check-live.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SERVICE_URL: https://tkd-scorecard-sync.joshua-gossett.workers.dev
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Wait for the Parents and Live apps
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS "$SERVICE_URL/parents/manifest.webmanifest" | grep -q 'TKD Scorecard Parents' &&
+               curl -fsS "$SERVICE_URL/live/manifest.webmanifest" | grep -q 'TKD Scorecard Live'; then
+              echo "Both apps are up"; exit 0
+            fi
+            sleep 15
+          done
+          echo "The apps never appeared. Check the build log in Cloudflare."; exit 1
+      - run: node server/test/smoke.mjs

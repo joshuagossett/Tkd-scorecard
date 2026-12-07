@@ -212,7 +212,8 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get('Origin');
     const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
-    if (origin && !allowed.includes(origin)) return new Response('Not allowed from this address', { status: 403 });
+    // The apps served from here call from this same address; anything else has to be listed.
+    if (origin && origin !== new URL(request.url).origin && !allowed.includes(origin)) return new Response('Not allowed from this address', { status: 403 });
 
     const cors: Record<string, string> = origin
       ? {

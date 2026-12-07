@@ -1,36 +1,29 @@
 # Live-ring service
 
-A small Cloudflare Worker with one Durable Object per ring code. The app itself stays on GitHub Pages.
+A Cloudflare Worker with one Durable Object per ring code. It also serves the two online versions of the app, at `/parents/` and `/live/`. The original scorecard stays on GitHub Pages and never talks to it.
+
 The rules for who may change what are in `../src/sync/room.ts`.
 
-## Publish it (once)
+## Publishing
 
-The code has to be on the branch Cloudflare watches (`main` unless you change it).
+Connected to this repository with Cloudflare Workers Builds, so every push to `main` publishes it:
 
-1. Sign in at dash.cloudflare.com. The free plan works.
-2. **Workers & Pages** > **Create application** > **Import a repository** > **Get started**, then connect GitHub and pick `Tkd-scorecard`.
-3. Project name: `tkd-scorecard-sync` (it must match `wrangler.jsonc` or the build fails).
-4. Root directory: `server`. Leave the build command empty and the deploy command as `npx wrangler deploy`.
-5. **Save and Deploy**. Copy the address it gives you (`https://tkd-scorecard-sync.<your-name>.workers.dev`). Opening it should say that live rings are running.
+- Project name `tkd-scorecard-sync` (it must match `wrangler.jsonc`)
+- Root directory `/server`, no build command, deploy command `npx wrangler deploy`
 
-Then put that address in `SERVICE_ADDRESS` in `../src/sync/config.ts` and push to `main`. That turns on the share and join buttons.
+Workers Builds ignores the `build` setting in `wrangler.jsonc`, so the two apps are built by this folder's `postinstall` script (`../scripts/build-live-apps.mjs`) into `public/`.
 
-To turn live rings off again, set `SERVICE_ADDRESS` back to `''`.
+If a build fails at the start saying the build token belongs to a user who has left your organization, create a new token under the Worker's **Settings** > **Build** > **API token** and retry.
 
-If the app ever moves to another web address, add it to `ALLOWED_ORIGINS` in `wrangler.jsonc`.
+If the apps ever call the service from another web address, add it to `ALLOWED_ORIGINS` in `wrangler.jsonc`.
 
 ## Work on it
 
 ```bash
-npm install
-npm run dev        # local service on http://127.0.0.1:8787
+npm install        # also builds the two apps into public/
+npm run dev        # service and both apps on http://127.0.0.1:8787/parents/ and /live/
+npm run build:apps # after changing the app
 npm test           # starts the service locally and checks it with simulated phones
 npm run typecheck
-```
-
-To try the app against the local service, add `http://localhost:5173` to the origins it allows and point the app at it:
-
-```bash
-npm run dev -- --var ALLOWED_ORIGINS:http://localhost:5173    # in server/
-VITE_SYNC_URL=http://127.0.0.1:8787 npm run dev               # in the repository root
+SERVICE_URL=https://tkd-scorecard-sync.joshua-gossett.workers.dev node test/smoke.mjs   # check the published one
 ```

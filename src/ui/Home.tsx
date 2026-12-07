@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CLASS_LABEL, TOURNAMENT_CLASSES, type TournamentClass } from '../engine';
 import type { Db } from '../store/model';
 import { mutate, uid } from '../store/store';
-import { liveRingsOn } from '../sync/config';
+import { EDITION, liveRingsOn } from '../sync/config';
 import { Chip, DateTile, Field, Sheet, formatDate, todayIso } from './common';
 import { JoinSheet } from './live/JoinSheet';
 import { go } from './router';
@@ -15,7 +15,7 @@ export function Home({ db }: { db: Db }) {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
   const [hint, setHint] = useState(() => {
     try {
-      return localStorage.getItem('ata-hide-install-hint') !== '1';
+      return localStorage.getItem(EDITION.hintKey) !== '1';
     } catch {
       return true;
     }
@@ -31,7 +31,7 @@ export function Home({ db }: { db: Db }) {
             className="btn ghost"
             onClick={() => {
               try {
-                localStorage.setItem('ata-hide-install-hint', '1');
+                localStorage.setItem(EDITION.hintKey, '1');
               } catch {
                 // storage blocked: the hint simply returns next time
               }

@@ -126,6 +126,17 @@ try {
   assert.equal((await call('/rooms', { method: 'OPTIONS', headers: { origin: APP } })).headers.get('access-control-allow-origin'), APP);
   console.log('ok  bad requests and other web sites are refused');
 
+  // The two online versions are served by the service itself, so their own address is allowed
+  assert.equal((await call('/rooms', { body: room('parents'), headers: { origin: BASE } })).status, 201);
+  for (const [path, name] of [['parents', 'TKD Scorecard Parents'], ['live', 'TKD Scorecard Live']]) {
+    const manifest = await (await fetch(`${BASE}/${path}/manifest.webmanifest`)).json();
+    assert.equal(manifest.name, name);
+    assert.equal(manifest.start_url, `/${path}/`);
+    assert.match(await (await fetch(`${BASE}/${path}/`)).text(), new RegExp(`<title>${name}</title>`));
+  }
+  assert.equal(await (await fetch(BASE)).text(), 'TKD Scorecard live rings are running.');
+  console.log('ok  serves the Parents and Live versions');
+
   // Expiry
   const old = await (await call('/rooms', { body: room('parents', 'AB23') })).json();
   const stale = phone(old.code, old.token);

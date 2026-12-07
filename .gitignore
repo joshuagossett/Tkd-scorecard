@@ -7,3 +7,4 @@ coverage
 public/icons/*.png
 .wrangler
 .dev.vars
+server/public

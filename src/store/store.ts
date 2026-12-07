@@ -2,8 +2,9 @@ import { useSyncExternalStore } from 'react';
 import { EVENTS } from '../engine';
 import { makeRingCode, takenCodes } from './codes';
 import type { Db, Ring, Tournament } from './model';
+import { EDITION } from '../sync/config';
 
-const KEY = 'ata-scorekeeper/v1';
+const KEY = EDITION.storageKey;
 
 export function uid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();

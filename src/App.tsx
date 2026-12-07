@@ -8,12 +8,13 @@ import { go, parseRoute, usePath } from './ui/router';
 import { Settings } from './ui/Settings';
 import { TournamentView } from './ui/TournamentView';
 import { ConfirmHost } from './ui/confirm';
+import { EDITION } from './sync/config';
 
 export function App() {
   const db = useDb();
   const route = parseRoute(usePath());
 
-  let title = 'TKD Scorecard';
+  let title = EDITION.shortName;
   let backTo: string | null = null;
   let body;
 

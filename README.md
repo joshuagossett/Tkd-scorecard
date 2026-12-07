@@ -6,9 +6,21 @@ It is a web app that installs on the home screen (a PWA), so one codebase works 
 
 > Unofficial parent and fan tool. Official results are always the ones posted by tournament staff.
 
+## Three versions
+
+One set of code, three apps. Each installs separately and keeps its own saved tournaments.
+
+| Version | For | Address |
+| --- | --- | --- |
+| **TKD Scorecard** | One phone. Nothing goes online. | https://joshuagossett.github.io/Tkd-scorecard/ |
+| **TKD Parents** | Parents score a ring together | https://tkd-scorecard-sync.joshua-gossett.workers.dev/parents/ |
+| **TKD Live** | One scorekeeper per ring, everyone else watches | https://tkd-scorecard-sync.joshua-gossett.workers.dev/live/ |
+
+To move tournaments from one version to another, save a backup in one and restore it in the other.
+
 ## Local scorekeeping
 
-Everything is stored on the phone. Nothing is sent anywhere unless you share or join a live ring (below).
+In all three, everything is stored on the phone. Nothing is sent anywhere unless you share or join a live ring (below).
 
 - **Tournaments** with a date, location and class (AAA, AA, A+, A, B, C). The class sets the 1st/2nd/3rd points.
 - **Rings with all eight events**: Traditional Forms, Traditional Weapons, Combat Weapons Sparring, Traditional Point Sparring, Creative Forms, Creative Weapons, Xtreme Forms, Xtreme Weapons. Creating a ring adds every event to it. Open an event, check everyone competing in it from the list of saved competitors, tap Add, then go back to the ring and do the next event. People are entered in the order they are checked.
@@ -31,12 +43,12 @@ Everything is stored on the phone. Nothing is sent anywhere unless you share or 
 
 ## Live rings
 
-Switched off until the service in `server/` is published and its address is set (see `server/README.md`).
+Share a ring and others join it with the ring code, using the same version:
 
-Share a ring and others join it with the ring code. There are two ways to share:
+- **TKD Parents.** Anyone with the code can score. One phone scores an event at a time, and another phone can take it over.
+- **TKD Live.** One device per ring scores. Everyone else watches the leaderboard, bracket and results live and cannot change them. A 6-digit PIN lets a backup device take over.
 
-- **Parents score together.** Anyone with the code can score. One phone scores an event at a time, and another phone can take it over.
-- **Scorekeeper only.** One device per ring scores. Everyone else watches the leaderboard, bracket and results live and cannot change them. A 6-digit PIN lets a backup device take over.
+A code from one version entered in the other points the person to the right one.
 
 What goes online: tournament details, the ring, its scores, and each competitor's first name, last initial and school. Anyone with the code can see it. The online copy is deleted 3 days after the last change, or when the person who shared it stops sharing.
 
@@ -55,7 +67,7 @@ While a ring is shared its settings cannot be changed, edits to the tournament i
 | Stage | What | Status |
 | --- | --- | --- |
 | 1 | Local scorekeeping on one phone | **Built** |
-| 2 | A code per ring: parents score together, or a ring scorekeeper scores and everyone else watches live | **Built**, waiting for the service to be published |
+| 2 | A code per ring: parents score together, or a ring scorekeeper scores and everyone else watches live | **Published** as TKD Parents and TKD Live |
 | 3 | ATA runs its events on the app (needs ATA to be on board) | The scorekeeper-only mode is a start; see `docs/ROADMAP.md` |
 | 4 | Video: local clips tied to competitors, then iPads at the rings for livestreaming | Not started |
 
@@ -81,4 +93,6 @@ npm run build      # production build in dist/
 
 ### Publishing
 
-`.github/workflows/deploy.yml` builds and tests the app and publishes it to GitHub Pages on every push to `main`. In the repository settings, set **Pages → Source** to **GitHub Actions**. Note: GitHub Pages from a private repository needs a paid GitHub plan; on a free plan the repository has to be public (the app contains no secrets) or the build can be hosted elsewhere (Cloudflare Pages, Netlify, Vercel).
+A push to `main` publishes everything: `.github/workflows/deploy.yml` tests and publishes TKD Scorecard to GitHub Pages, and Cloudflare publishes the service with TKD Parents and TKD Live (`server/README.md`). `.github/workflows/check-live.yml` then checks that the published service works.
+
+For GitHub Pages: In the repository settings, set **Pages → Source** to **GitHub Actions**. Note: GitHub Pages from a private repository needs a paid GitHub plan; on a free plan the repository has to be public (the app contains no secrets) or the build can be hosted elsewhere (Cloudflare Pages, Netlify, Vercel).

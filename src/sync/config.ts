@@ -1,9 +1,10 @@
 /**
- * Where the live-ring service (server/) is. Fill in SERVICE_ADDRESS after deploying it, for example
- * 'https://tkd-scorecard-sync.your-name.workers.dev'. VITE_SYNC_URL overrides it for local testing.
- * While both are empty, live rings are switched off and the app looks and works as it did before them.
+ * Which version this build is, and where its live-ring service is. The two online versions are served by the
+ * service itself (server/), so it is simply this web address. VITE_SYNC_URL points elsewhere for local work.
+ * The original scorecard never goes online.
  */
-const SERVICE_ADDRESS = '';
+import { editionFor } from '../edition';
 
-export const SYNC_URL: string = String(import.meta.env.VITE_SYNC_URL || SERVICE_ADDRESS).replace(/\/+$/, '');
+export const EDITION = editionFor(import.meta.env.VITE_EDITION);
+export const SYNC_URL: string = EDITION.shareMode ? String(import.meta.env.VITE_SYNC_URL || location.origin).replace(/\/+$/, '') : '';
 export const liveRingsOn = SYNC_URL !== '';

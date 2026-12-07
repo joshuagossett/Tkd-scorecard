@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getDb, mutate } from '../../store/store';
 import { ShareError, createRing } from '../../sync/api';
+import { EDITION } from '../../sync/config';
 import { prepareShare, recordShare } from '../../sync/local';
 import type { ShareMode } from '../../sync/room';
 import { Banner, Sheet } from '../common';
@@ -16,7 +17,7 @@ const MODE_HELP: Record<ShareMode, string> = {
 };
 
 export function ShareSheet({ tid, gid, onClose }: { tid: string; gid: string; onClose: () => void }) {
-  const [mode, setMode] = useState<ShareMode>('parents');
+  const mode: ShareMode = EDITION.shareMode ?? 'parents';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,15 +38,9 @@ export function ShareSheet({ tid, gid, onClose }: { tid: string; gid: string; on
 
   return (
     <Sheet title="Share this ring live" onClose={onClose}>
-      <div className="choices" style={{ flexDirection: 'column' }}>
-        {(['parents', 'official'] as const).map((m) => (
-          <button key={m} className={`choice ${mode === m ? 'on' : ''}`} aria-pressed={mode === m} onClick={() => setMode(m)}>
-            <div className="strong">{MODE_NAME[m]}</div>
-            <div className="small" style={{ fontWeight: 400 }}>
-              {MODE_HELP[m]}
-            </div>
-          </button>
-        ))}
+      <div>
+        <div className="strong">{MODE_NAME[mode]}</div>
+        <div className="small">{MODE_HELP[mode]}</div>
       </div>
       <Banner>
         Competitors go online as first name and last initial, with their school. Anyone with the code can see them. The live ring is deleted 3 days after the last change.
