@@ -121,7 +121,10 @@ export function TournamentView({ db, tournament: t }: { db: Db; tournament: Tour
               return (
                 <div className="item tap" key={g.gid} onClick={() => go(`/t/${t.id}/g/${g.gid}`)}>
                   <div className="grow">
-                    <div className="strong">{g.label || 'Untitled ring'}</div>
+                    <div className="strong">
+                      {g.label || 'Untitled ring'}
+                      {db.shares?.some((s) => !s.ended && s.tid === t.id && g.rings.some((r) => r.id in s.events)) ? <> <Chip tone="blue">Live</Chip></> : null}
+                    </div>
                     {g.rings[0].division ? <div className="small muted">{g.rings[0].division}</div> : null}
                     <div className="small muted">
                       {only ? `${eventInfo(only.event).name} only, ` : ''}

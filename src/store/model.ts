@@ -1,5 +1,7 @@
 import type { Bracket, ByeTier, MatchEvent } from '../engine';
 import type { EventKind, FormsPerformance, PointsTriple, RunoffState, TournamentClass } from '../engine';
+import type { Claim, Role, ShareMode } from '../sync/room';
+import type { WireEvent } from '../sync/wire';
 
 /**
  * Data model. Every record has a stable id so Stage 2 (ring-code live sync) can merge records
@@ -85,10 +87,38 @@ export interface Tournament {
   createdAt: number;
 }
 
+/** Where one event of a shared ring stands against the online copy. */
+export interface SharedEvent {
+  rev: number;
+  /** The online data as this phone last saw it. A local record that differs has changes still to send. */
+  synced: string;
+  claim: Claim;
+  /** Another phone's version, held until the person here chooses between it and their own. */
+  conflict?: { data: WireEvent; rev: number };
+}
+
+/** This phone's membership of one live ring. */
+export interface Share {
+  tid: string;
+  gid: string;
+  code: string;
+  /** Secret that identifies this phone to the service. Left out of backups. */
+  token: string;
+  role: Role;
+  mode: ShareMode;
+  pin?: string;
+  /** Full name and school -> the name used online. */
+  aliases: Record<string, string>;
+  events: Record<string, SharedEvent>;
+  /** The ring was closed or expired online. */
+  ended?: boolean;
+}
+
 export interface Db {
   version: 1;
   /** Random id for this phone. Stage 2 uses it to tell devices apart when merging. */
   deviceId: string;
   competitors: Competitor[];
   tournaments: Tournament[];
+  shares?: Share[];
 }

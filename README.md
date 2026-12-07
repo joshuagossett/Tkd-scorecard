@@ -6,9 +6,9 @@ It is a web app that installs on the home screen (a PWA), so one codebase works 
 
 > Unofficial parent and fan tool. Official results are always the ones posted by tournament staff.
 
-## Stage 1 (this version): local scorekeeping
+## Local scorekeeping
 
-Everything is stored on the phone. Nothing is sent anywhere.
+Everything is stored on the phone. Nothing is sent anywhere unless you share or join a live ring (below).
 
 - **Tournaments** with a date, location and class (AAA, AA, A+, A, B, C). The class sets the 1st/2nd/3rd points.
 - **Rings with all eight events**: Traditional Forms, Traditional Weapons, Combat Weapons Sparring, Traditional Point Sparring, Creative Forms, Creative Weapons, Xtreme Forms, Xtreme Weapons. Creating a ring adds every event to it. Open an event, check everyone competing in it from the list of saved competitors, tap Add, then go back to the ring and do the next event. People are entered in the order they are checked.
@@ -24,10 +24,25 @@ Everything is stored on the phone. Nothing is sent anywhere.
   - First to 5 (point sparring) or 10 (combat weapons). Finalists take 1st and 2nd, and the semifinal losers meet for 3rd.
 - **Import from a spreadsheet.** On a tournament, choose the registration sheet (.xlsx or .csv). It is read on the phone and not uploaded. If the sheet has a ring code for each person (as the HU Lee Classic sheet does), the app follows it: one ring per code, Creative/Xtreme as their own rings, each person entered only in the events they ticked, and a preview where you search by name and check just the rings you want. If the sheet has no ring codes, the app builds the divisions from gender, age and rank (12 or fewer in a ring, a random equal split above that, and Creative/Xtreme pooled into one ring per division until it passes 10). Importing the same file again skips rings already added.
 - **Randomize competitors** at the top of a ring. It mixes up the running order of the six forms-style events and keeps each competitor in the first three of at most one traditional event (Forms or Weapons) and at most one creative/extreme event. Events that already have scores are left alone. If a ring is too small to keep everyone apart, it says who is repeated.
-- **A ring code on every ring** (for example `K7Q2`), made automatically and ready for Stage 2.
+- **A ring code on every ring** (for example `K7Q2`), made automatically and used to share the ring live.
 - **Class points** for each placement, with a hand-entered override for a ring that needs different points.
 - **Saved competitors** that carry from tournament to tournament. Star yours (★) and their results collect at the top of each tournament.
 - **Backup and restore** as a file, because the data lives only on the phone.
+
+## Live rings
+
+Switched off until the service in `server/` is published and its address is set (see `server/README.md`).
+
+Share a ring and others join it with the ring code. There are two ways to share:
+
+- **Parents score together.** Anyone with the code can score. One phone scores an event at a time, and another phone can take it over.
+- **Scorekeeper only.** One device per ring scores. Everyone else watches the leaderboard, bracket and results live and cannot change them. A 6-digit PIN lets a backup device take over.
+
+What goes online: tournament details, the ring, its scores, and each competitor's first name, last initial and school. Anyone with the code can see it. The online copy is deleted 3 days after the last change, or when the person who shared it stops sharing.
+
+With no signal, scoring carries on and catches up later. If two phones changed the same event, the app asks which version to keep.
+
+While a ring is shared its settings cannot be changed, edits to the tournament itself do not reach phones that already joined, and match clocks are not shared.
 
 ## Using it on a phone
 
@@ -40,8 +55,8 @@ Everything is stored on the phone. Nothing is sent anywhere.
 | Stage | What | Status |
 | --- | --- | --- |
 | 1 | Local scorekeeping on one phone | **Built** |
-| 2 | A code per ring so several parents can enter scores together and everyone sees the same leaderboard live | Codes are already made for every ring; the live sync itself is designed for, not built (see `docs/ROADMAP.md`) |
-| 3 | Judges enter scores directly, with live updates for parents and followers at home (needs ATA to be on board) | Not started |
+| 2 | A code per ring: parents score together, or a ring scorekeeper scores and everyone else watches live | **Built**, waiting for the service to be published |
+| 3 | ATA runs its events on the app (needs ATA to be on board) | The scorekeeper-only mode is a start; see `docs/ROADMAP.md` |
 | 4 | Video: local clips tied to competitors, then iPads at the rings for livestreaming | Not started |
 
 ## Rules the app applies
@@ -53,14 +68,16 @@ See `docs/RULES_NOTES.md` for each rule, where it lives in the code, and the pla
 ```bash
 npm install
 npm run dev        # local dev server
-npm test           # 157 tests of the scoring engine, results logic and ring setup
+npm test           # tests of the scoring engine, results, ring setup and live-ring sync
 npm run build      # production build in dist/
 ```
 
 - `src/engine/` is plain TypeScript with no browser code: forms scoring, the run-off state machine, class points, sparring matches, brackets and byes. It is tested against the examples in the rulebook (the four point-calling examples, the 3-way and 4-way tie-break diagrams, the bye calculator table).
 - `src/store/` is the data model, local storage, and the functions that turn raw entries into standings.
+- `src/sync/` is live rings: the online format, the room rules, and the code that keeps a phone in step.
 - `src/ui/` is the React screens.
-- Every change to the data goes through `mutate()` in `src/store/store.ts`, and every record has a stable id. That is the seam where Stage 2 live sync plugs in.
+- `server/` is the live-ring service.
+- Every change to the data goes through `mutate()` in `src/store/store.ts`, and every record has a stable id. Live rings hang off that.
 
 ### Publishing
 

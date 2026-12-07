@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { EVENTS } from '../engine';
 import { ringStatus, activeEntrants } from '../store/derive';
-import type { Tournament } from '../store/model';
+import type { Db, Tournament } from '../store/model';
 import { randomizable, randomizeRing, type RandomizeReport } from '../store/ops';
 import { addMissingEvents, ensureRingCode, mutate, ringsInGroup } from '../store/store';
+import { liveRingsOn } from '../sync/config';
 import { Banner, Chip, Field, Sheet } from './common';
+import { LiveCard } from './live/LiveRing';
+import { ShareSheet } from './live/ShareSheet';
 import { go } from './router';
 import { confirmDialog } from './confirm';
 
 /** The main menu of one ring: its eight events. Tap an event to add its competitors and score it. */
-export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: string }) {
+export function RingMenu({ db, tournament: t, gid }: { db: Db; tournament: Tournament; gid: string }) {
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [report, setReport] = useState<RandomizeReport | null>(null);
   const rings = ringsInGroup(t, gid);
   const first = rings[0];
@@ -18,6 +22,11 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
     ensureRingCode(t.id, gid);
   }, [t.id, gid]);
   if (!first) return null;
+
+  const share = db.shares?.find((s) => s.tid === t.id && rings.some((r) => r.id in s.events));
+  const shared = !!share && !share.ended;
+  // In a live ring, only the sharer may reorder, and only while nobody else is scoring.
+  const mayReorder = !shared || (share.role === 'host' && Object.values(share.events).every((e) => e.claim !== 'other'));
 
   // Only rings made by the first version are missing events. Rings from a spreadsheet hold just the four events of their kind.
   const legacy = rings.some((r) => !r.groupId);
@@ -48,11 +57,13 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
               {first.earnsPoints ? '' : ', no points'}
             </div>
           </div>
-          <button className="btn small" onClick={() => setEditing(true)}>
-            Ring settings
-          </button>
+          {shared ? null : (
+            <button className="btn small" onClick={() => setEditing(true)}>
+              Ring settings
+            </button>
+          )}
         </div>
-        {first.code ? (
+        {first.code && !liveRingsOn ? (
           <div className="ring-code">
             <span className="small muted">Ring code</span>
             <span className="code">{first.code}</span>
@@ -60,15 +71,26 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
         ) : null}
       </div>
 
-      <button className="btn block" disabled={toShuffle === 0} onClick={randomize}>
-        Randomize competitors
-      </button>
-      {toShuffle === 0 && !report ? <div className="small muted">Add at least two competitors to an event to randomize its order.</div> : null}
+      {share ? <LiveCard share={share} /> : null}
+      {liveRingsOn && !share ? (
+        <button className="btn primary block" onClick={() => setSharing(true)}>
+          Share this ring live
+        </button>
+      ) : null}
+
+      {mayReorder ? (
+        <button className="btn block" disabled={toShuffle === 0} onClick={randomize}>
+          Randomize competitors
+        </button>
+      ) : null}
+      {mayReorder && toShuffle === 0 && !report ? <div className="small muted">Add at least two competitors to an event to randomize its order.</div> : null}
       {report ? <RandomizeResult report={report} /> : null}
 
       <div className="card">
         <h2>Events</h2>
-        <div className="small muted">Pick an event to add its competitors and score it, then come back here for the next one.</div>
+        <div className="small muted">
+          {shared && share.role === 'viewer' ? 'Pick an event to see it live.' : 'Pick an event to add its competitors and score it, then come back here for the next one.'}
+        </div>
         <div className="list" style={{ marginTop: 6 }}>
           {EVENTS.map((ev) => {
             const r = rings.find((x) => x.event === ev.kind);
@@ -79,7 +101,11 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
               <div className={`item tap fam ${ev.family}`} key={r.id} onClick={() => go(`/t/${t.id}/r/${r.id}`)}>
                 <div className="grow">
                   <div className="strong">{ev.name}</div>
-                  <div className="small muted">{n === 1 ? '1 competitor' : `${n} competitors`}</div>
+                  <div className="small muted">
+                    {n === 1 ? '1 competitor' : `${n} competitors`}
+                    {shared && share.mode === 'parents' && share.events[r.id]?.claim === 'me' ? ', you are scoring' : ''}
+                    {shared && share.mode === 'parents' && share.events[r.id]?.claim === 'other' ? ', another phone is scoring' : ''}
+                  </div>
                 </div>
                 <Chip tone={st.tone}>{st.text}</Chip>
                 <span className="muted">›</span>
@@ -89,7 +115,7 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
         </div>
       </div>
 
-      {missing.length > 0 ? (
+      {missing.length > 0 && !shared ? (
         <div className="card">
           <Banner tone="warn">
             This ring was made before every ring held all eight events. {missing.length === 1 ? 'One event is' : `${missing.length} events are`} missing.
@@ -101,6 +127,7 @@ export function RingMenu({ tournament: t, gid }: { tournament: Tournament; gid: 
       ) : null}
 
       {editing ? <RingGroupSettings tournament={t} gid={gid} onClose={() => setEditing(false)} /> : null}
+      {sharing ? <ShareSheet tid={t.id} gid={gid} onClose={() => setSharing(false)} /> : null}
     </div>
   );
 }

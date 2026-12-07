@@ -56,7 +56,7 @@ export function replaceDb(next: Db): void {
   listeners.forEach((l) => l());
 }
 
-function subscribe(l: () => void): () => void {
+export function subscribe(l: () => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
 }
@@ -177,8 +177,9 @@ export function newRing(event: Ring['event'], label: string, groupId?: string): 
   };
 }
 
+/** Live-ring memberships belong to this phone only, so they are left out of backups. */
 export function exportJson(): string {
-  return JSON.stringify(db, null, 2);
+  return JSON.stringify({ ...db, shares: undefined }, null, 2);
 }
 
 export function importJson(text: string): void {
@@ -186,5 +187,6 @@ export function importJson(text: string): void {
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.tournaments) || !Array.isArray(parsed.competitors)) {
     throw new Error('That file is not a TKD Scorecard backup.');
   }
+  delete parsed.shares;
   replaceDb(parsed);
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { exportJson, importJson, replaceDb, getDb } from '../store/store';
+import { liveRingsOn } from '../sync/config';
 import { Banner, downloadText } from './common';
 import { confirmDialog } from './confirm';
 
@@ -26,7 +27,7 @@ export function Settings() {
       <div className="card">
         <h2>Backup</h2>
         <div className="small muted">
-          Everything lives on this phone. Save a backup file now and then (and before you clear Safari data or switch phones). Restoring replaces what is in the app.
+          {liveRingsOn ? 'Everything is saved on this phone; only a ring you share or join goes online.' : 'Everything lives on this phone.'} Save a backup file now and then (and before you clear Safari data or switch phones). Restoring replaces what is in the app.
         </div>
         <div className="row wrap" style={{ marginTop: 10 }}>
           <button className="btn primary" onClick={() => downloadText(`tkd-scorecard-backup-${new Date().toISOString().slice(0, 10)}.json`, exportJson())}>

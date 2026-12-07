@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { CLASS_LABEL, TOURNAMENT_CLASSES, type TournamentClass } from '../engine';
 import type { Db } from '../store/model';
 import { mutate, uid } from '../store/store';
+import { liveRingsOn } from '../sync/config';
 import { Chip, DateTile, Field, Sheet, formatDate, todayIso } from './common';
+import { JoinSheet } from './live/JoinSheet';
 import { go } from './router';
 
 export function Home({ db }: { db: Db }) {
   const [creating, setCreating] = useState(false);
+  const [joining, setJoining] = useState(false);
   const sorted = [...db.tournaments].sort((a, b) => b.date.localeCompare(a.date));
   const iphone = /iPhone|iPad/.test(navigator.userAgent);
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
@@ -43,6 +46,11 @@ export function Home({ db }: { db: Db }) {
       <button className="btn primary" onClick={() => setCreating(true)}>
         + New tournament
       </button>
+      {liveRingsOn ? (
+        <button className="btn" onClick={() => setJoining(true)}>
+          Join a live ring
+        </button>
+      ) : null}
 
       {sorted.length === 0 ? (
         <div className="card center muted">
@@ -82,6 +90,7 @@ export function Home({ db }: { db: Db }) {
       </div>
 
       {creating ? <NewTournament onClose={() => setCreating(false)} /> : null}
+      {joining ? <JoinSheet onClose={() => setJoining(false)} /> : null}
     </div>
   );
 }

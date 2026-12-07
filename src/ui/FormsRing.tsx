@@ -174,7 +174,7 @@ function PointingIncompleteToggles({ tid, ring }: { tid: string; ring: Ring }) {
   );
 }
 
-function Leaderboard({ rows, complete, mode }: { rows: FormsRow[]; complete: boolean; mode: string }) {
+export function Leaderboard({ rows, complete, mode }: { rows: FormsRow[]; complete: boolean; mode: string }) {
   return (
     <div className="card">
       <div className="row spread">

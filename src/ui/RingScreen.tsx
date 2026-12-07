@@ -4,6 +4,8 @@ import type { Db, Ring, Tournament } from '../store/model';
 import { mutate } from '../store/store';
 import { Banner, Field, Sheet } from './common';
 import { FormsRing } from './FormsRing';
+import { LiveBoard } from './live/LiveBoard';
+import { LiveEventBar, canScore } from './live/LiveRing';
 import { go } from './router';
 import { SparRing } from './SparRing';
 import { confirmDialog } from './confirm';
@@ -11,6 +13,8 @@ import { confirmDialog } from './confirm';
 export function RingScreen({ db, tournament, ring }: { db: Db; tournament: Tournament; ring: Ring }) {
   const info = eventInfo(ring.event);
   const [editing, setEditing] = useState(false);
+  const share = db.shares?.find((s) => s.tid === tournament.id && ring.id in s.events);
+  const scoring = canScore(share, ring.id);
 
   return (
     <div className="page">
@@ -25,19 +29,25 @@ export function RingScreen({ db, tournament, ring }: { db: Db; tournament: Tourn
               {ring.earnsPoints ? '' : ', recreational (no points)'}
             </div>
           </div>
-          <button className="btn small" onClick={() => setEditing(true)}>
-            {ring.groupId ? 'Points' : 'Ring settings'}
-          </button>
+          {scoring ? (
+            <button className="btn small" onClick={() => setEditing(true)}>
+              {ring.groupId ? 'Points' : 'Ring settings'}
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {info.family === 'forms' ? (
+      {share ? <LiveEventBar share={share} eventId={ring.id} /> : null}
+
+      {!scoring ? (
+        <LiveBoard db={db} tid={tournament.id} cls={tournament.cls} ring={ring} />
+      ) : info.family === 'forms' ? (
         <FormsRing db={db} tid={tournament.id} cls={tournament.cls} ring={ring} />
       ) : (
         <SparRing db={db} tid={tournament.id} cls={tournament.cls} ring={ring} />
       )}
 
-      {editing ? <RingSettings tournament={tournament} ring={ring} onClose={() => setEditing(false)} /> : null}
+      {editing && scoring ? <RingSettings tournament={tournament} ring={ring} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
