@@ -1,14 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
+import { lockScroll } from './scrollLock';
 
 /** A pop-up panel. With a `footer`, the body scrolls and the footer (for example an Add button) stays at the bottom. */
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useEffect(() => lockScroll(), []);
   return (
     <div className="overlay" onClick={onClose}>
       <div className={`sheet ${footer ? 'has-footer' : ''}`} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
