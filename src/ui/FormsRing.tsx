@@ -6,9 +6,10 @@ import { patchPerformance } from '../store/ops';
 import { Banner, Chip } from './common';
 import { EntrantsEditor } from './EntrantsEditor';
 import { ResultsCard } from './ResultsCard';
+import type { Mat } from './live/mat';
 import { RunoffPanel } from './RunoffPanel';
 import { ScoreSheet } from './ScoreSheet';
-import { Timer } from './Timer';
+import { Timer, readClock, type ClockReading } from './Timer';
 
 interface Props {
   db: Db;
@@ -17,12 +18,21 @@ interface Props {
   ring: Ring;
 }
 
-export function FormsRing({ db, tid, cls, ring }: Props) {
+export function FormsRing({ db, tid, cls, ring, mat }: Props & { mat: Mat | null }) {
   const info = eventInfo(ring.event);
   const s = computeForms(ring, cls);
   const [scoring, setScoring] = useState<Entrant | null>(null);
   const scoredCount = s.rows.filter((r) => r.total !== undefined).length;
   const table = pointsTable(cls, s.ringSize, { override: ring.pointsOverride, earnsPoints: ring.earnsPoints });
+
+  // What people watching are shown for this event: who is up, and the performance clock if it has one.
+  const clockId = `perf:${ring.id}`;
+  const up = mat?.now?.eventId === ring.id ? mat.now.entrantId : undefined;
+  const show = (entrantId: string | undefined, clock?: ClockReading) => {
+    const used = clock ?? (info.penaltyStyle ? readClock(clockId, 120) : undefined);
+    const shownClock = used && used.leftMs > 0 ? { leftMs: used.leftMs, running: used.running } : clock && { leftMs: 0, running: false };
+    mat?.set(entrantId || shownClock?.running || clock ? { eventId: ring.id, entrantId, clock: shownClock } : null);
+  };
 
   return (
     <>
@@ -42,7 +52,23 @@ export function FormsRing({ db, tid, cls, ring }: Props) {
         <JudgeGuide ring={ring} />
       </div>
 
-      {info.penaltyStyle ? <Timer id={`perf:${ring.id}`} title="Performance timer (2-minute limit)" defaultSeconds={120} /> : null}
+      {mat && s.mode !== 'empty' ? (
+        <div className="card">
+          <h2>Who is up now?</h2>
+          <div className="small muted">Parents watching see this name. Tap again to clear it.</div>
+          <div className="row wrap" style={{ marginTop: 8 }}>
+            {ring.entrants
+              .filter((e) => !e.scratched)
+              .map((e) => (
+                <button key={e.id} className={`btn small ${up === e.id ? 'primary' : ''}`} aria-pressed={up === e.id} onClick={() => show(up === e.id ? undefined : e.id)}>
+                  {e.name}
+                </button>
+              ))}
+          </div>
+        </div>
+      ) : null}
+
+      {info.penaltyStyle ? <Timer id={clockId} title="Performance timer (2-minute limit)" defaultSeconds={120} onChange={(clock) => show(up, clock)} /> : null}
 
       {s.mode === 'scored' && scoredCount < 3 ? (
         <Banner tone="warn">The first three competitors perform before any scores are given. That gives the judges a basis for their scores. Scores can be entered in any order.</Banner>
@@ -74,7 +100,13 @@ export function FormsRing({ db, tid, cls, ring }: Props) {
                           : 'Not scored yet'}
                       </div>
                     </div>
-                    <button className={`btn ${row?.total === undefined ? 'primary' : ''}`} onClick={() => setScoring(e)}>
+                    <button
+                      className={`btn ${row?.total === undefined ? 'primary' : ''}`}
+                      onClick={() => {
+                        if (row?.total === undefined && up !== e.id) show(e.id);
+                        setScoring(e);
+                      }}
+                    >
                       {row?.total === undefined ? 'Score' : 'Edit'}
                     </button>
                   </div>

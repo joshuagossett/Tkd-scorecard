@@ -6,6 +6,8 @@ import { Banner, Field, Sheet } from './common';
 import { FormsRing } from './FormsRing';
 import { LiveBoard } from './live/LiveBoard';
 import { LiveEventBar, canScore } from './live/LiveRing';
+import { useMat } from './live/mat';
+import { useWatch } from './live/Watch';
 import { go } from './router';
 import { SparRing } from './SparRing';
 import { confirmDialog } from './confirm';
@@ -15,6 +17,8 @@ export function RingScreen({ db, tournament, ring }: { db: Db; tournament: Tourn
   const [editing, setEditing] = useState(false);
   const share = db.shares?.find((s) => s.tid === tournament.id && ring.id in s.events);
   const scoring = canScore(share, ring.id);
+  const mat = useMat(share, ring.id);
+  const watch = useWatch(share, tournament.rings);
 
   return (
     <div className="page">
@@ -38,14 +42,16 @@ export function RingScreen({ db, tournament, ring }: { db: Db; tournament: Tourn
       </div>
 
       {share ? <LiveEventBar share={share} eventId={ring.id} /> : null}
+      {watch.card}
 
       {!scoring ? (
-        <LiveBoard db={db} tid={tournament.id} cls={tournament.cls} ring={ring} />
+        <LiveBoard db={db} tid={tournament.id} cls={tournament.cls} ring={ring} onMat={watch.shown} onWatch={watch.open} />
       ) : info.family === 'forms' ? (
-        <FormsRing db={db} tid={tournament.id} cls={tournament.cls} ring={ring} />
+        <FormsRing db={db} tid={tournament.id} cls={tournament.cls} ring={ring} mat={mat} />
       ) : (
-        <SparRing db={db} tid={tournament.id} cls={tournament.cls} ring={ring} />
+        <SparRing db={db} tid={tournament.id} cls={tournament.cls} ring={ring} mat={mat} />
       )}
+      {watch.sheet}
 
       {editing && scoring ? <RingSettings tournament={tournament} ring={ring} onClose={() => setEditing(false)} /> : null}
     </div>

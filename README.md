@@ -45,16 +45,18 @@ In all three, everything is stored on the phone. Nothing is sent anywhere unless
 
 Share a ring and others join it with the ring code, using the same version:
 
-- **TKD Parents.** Anyone with the code can score. One phone scores an event at a time, and another phone can take it over.
-- **TKD Live.** One device per ring scores. Everyone else watches the leaderboard, bracket and results live and cannot change them. A 6-digit PIN lets a backup device take over.
+- **TKD Parents.** Anyone with the code can score. One phone scores an event at a time. Another phone has to ask to take it over.
+- **TKD Live.** One device per ring scores. Everyone else watches the leaderboard, bracket and results live and cannot change them. The match or competitor on the mat is highlighted; tapping it follows the points, judges' scores and clock. A 6-digit PIN lets a backup device ask to take over.
 
 A code from one version entered in the other points the person to the right one.
+
+**Taking over.** The phone that is scoring gets a "Hand over scoring?" question and chooses. Keeping control is final while that phone is connected. If there is no answer in 10 seconds, or the phone is not connected, the person asking may take over anyway.
 
 What goes online: tournament details, the ring, its scores, and each competitor's first name, last initial and school. Anyone with the code can see it. The online copy is deleted 3 days after the last change, or when the person who shared it stops sharing.
 
 With no signal, scoring carries on and catches up later. If two phones changed the same event, the app asks which version to keep.
 
-While a ring is shared its settings cannot be changed, edits to the tournament itself do not reach phones that already joined, and match clocks are not shared.
+While a ring is shared its settings cannot be changed, and edits to the tournament itself do not reach phones that already joined. TKD Parents does not share the clock. In TKD Live the watched clock follows the scorekeeper's phone and is not an official clock; if that phone loses signal, the clock others see can be wrong.
 
 ## Using it on a phone
 

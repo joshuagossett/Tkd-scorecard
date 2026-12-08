@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Share } from '../store/model';
 import { getDb, mutate, subscribe } from '../store/store';
 import { endRing } from './api';
-import { RingSync, type Outgoing } from './client';
+import { IDLE, RingSync, type Live, type Outgoing } from './client';
 import { SYNC_URL, liveRingsOn } from './config';
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
@@ -11,20 +11,28 @@ export type LiveStatus = 'connecting' | 'live' | 'offline';
 const statuses = new Map<string, LiveStatus>();
 const listeners = new Set<() => void>();
 
+const announce = () => listeners.forEach((l) => l());
+
 function setStatus(code: string, status: LiveStatus): void {
   if (statuses.get(code) === status) return;
   statuses.set(code, status);
-  listeners.forEach((l) => l());
+  announce();
 }
 
+const watch = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+
 export function useLiveStatus(code: string): LiveStatus {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => statuses.get(code) ?? 'connecting',
-  );
+  return useSyncExternalStore(watch, () => statuses.get(code) ?? 'connecting');
+}
+
+/** Who is asking to take over, and what is on the mat. */
+export function useLive(code: string): Live {
+  return useSyncExternalStore(watch, () => connections.get(code)?.sync.live ?? IDLE);
 }
 
 class Connection {
@@ -39,7 +47,7 @@ class Connection {
     private code: string,
     readonly token: string,
   ) {
-    this.sync = new RingSync({ get: getDb, mutate }, code, (msg) => this.send(msg));
+    this.sync = new RingSync({ get: getDb, mutate }, code, (msg) => this.send(msg), announce);
   }
 
   open(): void {

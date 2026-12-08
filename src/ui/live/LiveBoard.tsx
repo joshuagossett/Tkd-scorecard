@@ -4,6 +4,7 @@ import { computeForms, computeSpar } from '../../store/derive';
 import type { Db, Ring } from '../../store/model';
 import { sparModeFor, toggleMine } from '../../store/ops';
 import { Leaderboard } from '../FormsRing';
+import type { OnMat } from './onMat';
 import { ResultsCard } from '../ResultsCard';
 
 interface Props {
@@ -11,13 +12,17 @@ interface Props {
   tid: string;
   cls: TournamentClass;
   ring: Ring;
+  /** What is on the mat, if anything, and how to open the screen that follows it. */
+  onMat: OnMat | null;
+  onWatch: () => void;
 }
 
-export function LiveBoard({ db, tid, cls, ring }: Props) {
+export function LiveBoard({ db, tid, cls, ring, onMat, onWatch }: Props) {
   const forms = eventInfo(ring.event).family === 'forms';
+  const live = onMat?.kind === 'match' && onMat.ring.id === ring.id ? onMat : null;
   return (
     <>
-      {forms ? <FormsBoard cls={cls} ring={ring} /> : <SparBoard cls={cls} ring={ring} />}
+      {forms ? <FormsBoard cls={cls} ring={ring} /> : <SparBoard cls={cls} ring={ring} live={live} onWatch={onWatch} />}
       <Competitors db={db} tid={tid} ring={ring} />
     </>
   );
@@ -40,7 +45,7 @@ function FormsBoard({ cls, ring }: { cls: TournamentClass; ring: Ring }) {
   );
 }
 
-function SparBoard({ cls, ring }: { cls: TournamentClass; ring: Ring }) {
+function SparBoard({ cls, ring, live, onWatch }: { cls: TournamentClass; ring: Ring; live: OnMat | null; onWatch: () => void }) {
   const s = computeSpar(ring, cls);
   const bracket = ring.bracket;
   if (!bracket) return <div className="card center muted">The bracket has not been drawn yet.</div>;
@@ -49,8 +54,9 @@ function SparBoard({ cls, ring }: { cls: TournamentClass; ring: Ring }) {
   const match = (m: BracketMatch) => {
     const log = ring.matches[m.id];
     const running = log?.length ? replay(sparModeFor(ring.event), log) : null;
+    const on = live?.kind === 'match' && live.matchId === m.id ? live : null;
     return (
-      <div key={m.id} className="match">
+      <div key={m.id} className={`match ${on ? 'on-mat tap' : ''}`} onClick={on ? onWatch : undefined}>
         {(['red', 'white'] as const).map((side) => {
           const id = m[side];
           return (
@@ -61,6 +67,11 @@ function SparBoard({ cls, ring }: { cls: TournamentClass; ring: Ring }) {
             </div>
           );
         })}
+        {on ? (
+          <div className="side now-foot">
+            <span className="now-dot" /> {on.heading}. Tap to watch ›
+          </div>
+        ) : null}
       </div>
     );
   };

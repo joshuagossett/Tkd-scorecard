@@ -104,6 +104,45 @@ try {
   assert.equal((await watcher.next()).type, 'pong');
   console.log('ok  scorekeeper scores, parent sees it live and cannot change it');
 
+  // What is on the mat, with its clock
+  keeper.send({ type: 'now', now: { eventId: 'ev1', entrantId: 'e1', clock: { leftMs: 120000, running: true } } });
+  const mat = await watcher.next();
+  assert.equal(mat.type, 'now');
+  assert.equal(mat.now.entrantId, 'e1');
+  await sleep(1200);
+  const late = await (await call('/rooms/k7q2/join', { body: {} })).json();
+  assert.ok(late.snapshot.now.clock.leftMs < 119000 && late.snapshot.now.clock.leftMs > 100000, 'a late joiner gets the time left now');
+  watcher.send({ type: 'now', now: null });
+  watcher.send('ping');
+  assert.equal((await watcher.next()).type, 'pong', 'a parent cannot change what is on the mat');
+  console.log('ok  watchers see who is up and how long is left');
+
+  // Taking over needs the scorekeeper's OK
+  const second2 = await (await call('/rooms/k7q2/join', { body: { pin: host.pin } })).json();
+  const backup = phone('K7Q2', second2.token);
+  assert.equal((await backup.next()).type, 'snapshot');
+  backup.send({ type: 'claim', eventId: null });
+  const asked = await backup.next();
+  assert.deepEqual(asked, { type: 'asked', eventId: null, waitMs: 10000 });
+  const question = await keeper.next();
+  assert.equal(question.type, 'ask');
+  backup.send({ type: 'claim', eventId: null, force: true });
+  assert.equal((await backup.next()).reason, 'claimed', 'no taking over before the ten seconds are up');
+  keeper.send({ type: 'answer', from: question.from, ok: true });
+  assert.deepEqual(await backup.next(), { type: 'answered', eventId: null, ok: true });
+  assert.equal((await backup.next()).claim, 'me');
+  assert.equal((await keeper.next()).claim, 'other');
+  assert.equal((await watcher.next()).type, 'event');
+  assert.deepEqual(await watcher.next(), { type: 'now', now: null }, 'the old match comes off the mat');
+  backup.ws.close();
+  await sleep(500);
+  keeper.send({ type: 'claim', eventId: null });
+  assert.equal((await keeper.next()).waitMs, 0, 'no waiting for a phone that is gone');
+  keeper.send({ type: 'claim', eventId: null, force: true });
+  assert.equal((await keeper.next()).claim, 'me');
+  assert.equal((await watcher.next()).type, 'event');
+  console.log('ok  taking over asks first, and does not get stuck on a phone that is gone');
+
   // A parents ring wanting a code already in use gets another
   res = await call('/rooms', { body: room('parents', 'K7Q2') });
   const second = await res.json();

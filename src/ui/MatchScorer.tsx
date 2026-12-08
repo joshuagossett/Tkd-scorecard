@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   awardPoints,
   contactWarning,
@@ -16,7 +16,8 @@ import { applyMatchEvents, sparModeFor } from '../store/ops';
 import { mutateRing } from '../store/store';
 import { Banner, Sheet } from './common';
 import { Led } from './Led';
-import { Timer } from './Timer';
+import type { Mat } from './live/mat';
+import { Timer, readClock, type ClockReading } from './Timer';
 
 interface Props {
   tid: string;
@@ -26,9 +27,11 @@ interface Props {
   white: Entrant;
   roundLabel: string;
   onClose: () => void;
+  /** Set when people are watching: this match is then shown to them as the one on the mat. */
+  mat: Mat | null;
 }
 
-export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClose }: Props) {
+export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClose, mat }: Props) {
   const mode = sparModeFor(ring.event);
   const events = ring.matches[matchId] ?? [];
   const state: MatchState = replay(mode, events);
@@ -48,6 +51,22 @@ export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClos
   };
 
   const done = !!state.winner;
+
+  // Opening a match that is not yet decided puts it on the mat. Looking back at a finished one does not.
+  const clockId = `match:${ring.id}:${matchId}`;
+  const [review] = useState(done);
+  const report = ({ leftMs, running }: ClockReading) => {
+    if (!review) mat?.set({ eventId: ring.id, matchId, clock: { leftMs, running } });
+  };
+  const played = useRef(false);
+  played.current = events.length > 0;
+  useEffect(() => {
+    report(readClock(clockId, 120));
+    // Closed again without anything happening: it was only a look.
+    return () => {
+      if (!review && !played.current && readClock(clockId, 120).untouched) mat?.set(null);
+    };
+  }, []);
   const nameOf = (s: Side) => (s === 'red' ? red.name : white.name);
 
   const flags = (s: Side) => {
@@ -86,7 +105,7 @@ export function MatchScorer({ tid, ring, matchId, red, white, roundLabel, onClos
         First to {state.target} wins. 2-minute match; a tie at time goes to sudden victory (next point wins).
       </div>
 
-      <Timer id={`match:${ring.id}:${matchId}`} title="Match clock" defaultSeconds={120} />
+      <Timer id={clockId} title="Match clock" defaultSeconds={120} onChange={report} />
 
       {state.suddenVictory && !done ? <Banner tone="warn">Sudden victory: the next point wins the match.</Banner> : null}
       {done ? (

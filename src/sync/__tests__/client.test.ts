@@ -4,7 +4,7 @@ import type { Db, Ring, Tournament } from '../../store/model';
 import { newRing } from '../../store/store';
 import { RingSync, type Outgoing } from '../client';
 import { prepareShare, recordJoin, recordShare } from '../local';
-import { createRoom, handle, joinRoom, memberOf, snapshotFor, viewFor, type Member, type RoomState, type ServerMessage, type ShareMode } from '../room';
+import { createRoom, handle, joinRoom, memberOf, nowFor, pendingAsks, snapshotFor, viewFor, type Member, type RoomState, type ServerMessage, type ShareMode } from '../room';
 
 const emptyDb = (): Db => ({ version: 1, deviceId: 'd', competitors: [], tournaments: [] });
 
@@ -58,6 +58,8 @@ class Net {
   queue: (() => void)[] = [];
   phones: Phone[] = [];
   room!: RoomState;
+  time = 1000;
+  member = (p: Phone) => memberOf(this.room, p.token) as Member;
 
   fromPhone(phone: Phone, msg: Outgoing): boolean {
     if (!phone.online) return false;
@@ -65,9 +67,16 @@ class Net {
     const copy = structuredClone(msg);
     this.queue.push(() => {
       const member = memberOf(this.room, phone.token) as Member;
-      if (copy.type === 'hello') return this.toPhone(phone, snapshotFor(this.room, member));
-      const out = handle(this.room, member, copy);
+      if (copy.type === 'hello') {
+        this.toPhone(phone, snapshotFor(this.room, member, this.time));
+        for (const m of pendingAsks(this.room, member, this.time)) this.toPhone(phone, m);
+        return;
+      }
+      const online = (id: string) => this.phones.some((p) => p.online && this.member(p).id === id);
+      const out = handle(this.room, member, copy, { now: this.time, online });
       if (out.reply) this.toPhone(phone, out.reply);
+      for (const s of out.send ?? []) for (const p of this.phones) if (this.member(p).id === s.to) this.toPhone(p, s.msg);
+      if (out.tellNow) for (const p of this.phones) if (p !== phone) this.toPhone(p, { type: 'now', now: nowFor(this.room, this.time) });
       for (const id of out.changed)
         for (const p of this.phones) {
           if (p === phone && !out.tellSender) continue;
@@ -219,6 +228,8 @@ describe('2A: parents score together', () => {
     mom.score('f', 5);
     dad.sync.takeOver('f');
     s.net.run();
+    dad.sync.forceTakeOver(); // her phone is not connected, so there is nobody to ask
+    s.net.run();
     dad.score('f', 9);
     s.net.run();
     mom.connect();
@@ -235,6 +246,9 @@ describe('2A: parents score together', () => {
   it('sends this phone’s version when the person keeps theirs', () => {
     const { net, host, mom, dad } = clash();
     mom.sync.keepMine('f');
+    net.run();
+    expect(dad.a('f')).toBe(9); // nothing changes until dad, who is scoring now, agrees
+    dad.sync.answer(true);
     net.run();
     expect([mom.a('f'), dad.a('f'), host.a('f')]).toEqual([5, 5, 5]);
     expect(mom.state('f').conflict).toBeUndefined();
@@ -259,10 +273,127 @@ describe('2A: parents score together', () => {
     net.run();
     dad.sync.takeOver('f');
     net.run();
+    mom.sync.answer(true);
+    net.run();
     mom.score('f', 5); // her score sheet was already open
     net.run();
     expect(mom.state('f').conflict).toBeDefined();
     expect(net.room.events.f.data.performances.e1.scores.A).toBe(4);
+  });
+});
+
+describe('asking to take over', () => {
+  function keeperAndBackup() {
+    const s = setup('official');
+    const backup = s.join(s.net.room.pin!);
+    return { ...s, keeper: s.host, backup };
+  }
+
+  it('shows the question on the scorekeeper’s phone and hands over on OK', () => {
+    const { net, keeper, backup } = keeperAndBackup();
+    backup.sync.takeOver(null);
+    net.run();
+    expect(keeper.sync.live.asking).toMatchObject({ eventId: null });
+    expect(backup.sync.live.takeover).toMatchObject({ status: 'waiting' });
+    expect(backup.sync.live.takeover!.forceAt).toBeGreaterThan(Date.now());
+    expect(backup.state('f').claim).toBe('other');
+
+    keeper.sync.answer(true);
+    net.run();
+    expect([keeper.state('f').claim, backup.state('f').claim]).toEqual(['other', 'me']);
+    expect([keeper.sync.live.asking, backup.sync.live.takeover]).toEqual([null, null]);
+  });
+
+  it('tells the person asking when the answer is no', () => {
+    const { net, keeper, backup } = keeperAndBackup();
+    backup.sync.takeOver(null);
+    net.run();
+    keeper.sync.answer(false);
+    net.run();
+    expect(backup.sync.live.takeover).toMatchObject({ status: 'refused' });
+    expect(keeper.state('f').claim).toBe('me');
+    backup.sync.cancelTakeOver();
+    expect(backup.sync.live.takeover).toBeNull();
+  });
+
+  it('clears the question and says so when the other phone takes over without an answer', () => {
+    const { net, keeper, backup } = keeperAndBackup();
+    backup.sync.takeOver(null);
+    net.run();
+    net.time += 10_000;
+    backup.sync.forceTakeOver();
+    net.run();
+    expect([keeper.state('f').claim, backup.state('f').claim]).toEqual(['other', 'me']);
+    expect(keeper.sync.live.asking).toBeNull();
+  });
+
+  it('asks again when the scorekeeper’s phone comes back', () => {
+    const { net, keeper, backup } = keeperAndBackup();
+    keeper.disconnect();
+    backup.sync.takeOver(null);
+    net.run();
+    expect(backup.sync.live.takeover).toMatchObject({ away: true });
+    keeper.connect();
+    expect(keeper.sync.live.asking).not.toBeNull();
+  });
+});
+
+describe('who is up now', () => {
+  const onNow = { eventId: 'f', entrantId: 'e1', clock: { leftMs: 120_000, running: true } };
+
+  it('reaches watching phones with the clock, including one that joins late', () => {
+    const { net, host, join } = setup('official');
+    const parent = join();
+    host.sync.setNow(onNow);
+    net.run();
+    expect(parent.sync.live.now).toMatchObject({ eventId: 'f', entrantId: 'e1' });
+    expect(parent.sync.live.now!.endsAt! - Date.now()).toBeGreaterThan(115_000);
+
+    net.time += 30_000;
+    const late = join();
+    expect(late.sync.live.now!.clock!.leftMs).toBe(90_000);
+
+    host.sync.setNow({ ...onNow, clock: { leftMs: 75_000, running: false } });
+    net.run();
+    expect(parent.sync.live.now).toMatchObject({ clock: { leftMs: 75_000, running: false }, endsAt: null });
+
+    host.sync.setNow(null);
+    net.run();
+    expect(parent.sync.live.now).toBeNull();
+  });
+
+  it('is sent again when the scorekeeper reconnects', () => {
+    const { net, host, join } = setup('official');
+    const parent = join();
+    host.disconnect();
+    host.sync.setNow(onNow);
+    expect(net.room.now ?? null).toBeNull();
+    host.connect();
+    expect(parent.sync.live.now).toMatchObject({ entrantId: 'e1' });
+  });
+
+  it('shows the scorekeeper their own pick, and a backup what the scorekeeper picked', () => {
+    const { net, host, join } = setup('official');
+    const backup = join(net.room.pin!);
+    host.sync.setNow(onNow);
+    net.run();
+    expect(host.sync.live.now).toMatchObject({ entrantId: 'e1' });
+    expect(backup.sync.live.now).toMatchObject({ entrantId: 'e1' });
+
+    backup.sync.takeOver(null);
+    net.run();
+    net.time += 10_000;
+    backup.sync.forceTakeOver();
+    net.run();
+    expect([host.sync.live.now, backup.sync.live.now]).toEqual([null, null]);
+  });
+
+  it('is only for rings with one scorekeeper', () => {
+    const { net, host, join } = setup('parents');
+    const mom = join();
+    host.sync.setNow(onNow);
+    net.run();
+    expect(mom.sync.live.now).toBeNull();
   });
 });
 

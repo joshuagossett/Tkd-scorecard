@@ -953,3 +953,45 @@ hr.sep {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* Watching a live ring: what is on the mat */
+.now-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.now-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--red);
+}
+.now-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.now-more {
+  align-self: flex-end;
+  font-weight: 700;
+}
+.match.on-mat {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold);
+}
+.match .side.now-foot {
+  background: #fff7e0;
+  font-weight: 700;
+}

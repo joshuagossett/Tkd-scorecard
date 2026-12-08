@@ -7,6 +7,7 @@ import { addMissingEvents, ensureRingCode, mutate, ringsInGroup } from '../store
 import { liveRingsOn } from '../sync/config';
 import { Banner, Chip, Field, Sheet } from './common';
 import { LiveCard } from './live/LiveRing';
+import { useWatch } from './live/Watch';
 import { ShareSheet } from './live/ShareSheet';
 import { go } from './router';
 import { confirmDialog } from './confirm';
@@ -18,6 +19,7 @@ export function RingMenu({ db, tournament: t, gid }: { db: Db; tournament: Tourn
   const [report, setReport] = useState<RandomizeReport | null>(null);
   const rings = ringsInGroup(t, gid);
   const first = rings[0];
+  const watch = useWatch(db.shares?.find((s) => s.tid === t.id && rings.some((r) => r.id in s.events)), rings);
   useEffect(() => {
     ensureRingCode(t.id, gid);
   }, [t.id, gid]);
@@ -71,6 +73,7 @@ export function RingMenu({ db, tournament: t, gid }: { db: Db; tournament: Tourn
         ) : null}
       </div>
 
+      {watch.card}
       {share ? <LiveCard share={share} /> : null}
       {liveRingsOn && !share ? (
         <button className="btn primary block" onClick={() => setSharing(true)}>
@@ -107,7 +110,7 @@ export function RingMenu({ db, tournament: t, gid }: { db: Db; tournament: Tourn
                     {shared && share.mode === 'parents' && share.events[r.id]?.claim === 'other' ? ', another phone is scoring' : ''}
                   </div>
                 </div>
-                <Chip tone={st.tone}>{st.text}</Chip>
+                {watch.shown?.ring.id === r.id ? <Chip tone="red">● {watch.shown.heading}</Chip> : <Chip tone={st.tone}>{st.text}</Chip>}
                 <span className="muted">›</span>
               </div>
             );
@@ -128,6 +131,7 @@ export function RingMenu({ db, tournament: t, gid }: { db: Db; tournament: Tourn
 
       {editing ? <RingGroupSettings tournament={t} gid={gid} onClose={() => setEditing(false)} /> : null}
       {sharing ? <ShareSheet tid={t.id} gid={gid} onClose={() => setSharing(false)} /> : null}
+      {watch.sheet}
     </div>
   );
 }

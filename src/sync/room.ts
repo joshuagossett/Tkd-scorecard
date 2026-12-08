@@ -3,7 +3,7 @@
  * Pure functions over plain data, so they are tested here and run unchanged in the Cloudflare service.
  */
 import { TOURNAMENT_CLASSES, type TournamentClass } from '../engine';
-import { parseWireEvent, type WireEvent } from './wire';
+import { isId, parseWireEvent, type WireEvent } from './wire';
 
 /** `parents`: anyone with the code can score. `official`: only the scorekeeper; everyone else watches. */
 export type ShareMode = 'parents' | 'official';
@@ -32,6 +32,26 @@ export interface EventDoc {
   by: string;
 }
 
+/** How long the scorekeeper has to answer before the person asking may take over anyway. */
+export const ASK_MS = 10_000;
+
+/** Someone waiting to take over scoring. */
+export interface Ask {
+  eventId: string | null;
+  at: number;
+}
+
+/** What is happening on the mat, so people watching can follow it. Only rings with one scorekeeper use it. */
+export interface Now {
+  eventId: string;
+  /** The sparring match on the mat. */
+  matchId?: string;
+  /** The competitor up, in forms and weapons. */
+  entrantId?: string;
+  /** The match or performance clock, when the scorekeeper uses the one in the app. */
+  clock?: { leftMs: number; running: boolean };
+}
+
 export interface RoomState {
   code: string;
   mode: ShareMode;
@@ -42,6 +62,12 @@ export interface RoomState {
   members: Record<string, Member>;
   events: Record<string, EventDoc>;
   order: string[];
+  /** Member asking to take over -> what they asked for. */
+  asks?: Record<string, Ask>;
+  /** Member -> the scorekeeper who told them no. */
+  refused?: Record<string, string>;
+  /** What is on the mat, and when (the service's clock) it was reported. */
+  now?: { value: Now; at: number } | null;
 }
 
 export interface EventView {
@@ -58,18 +84,37 @@ export interface Snapshot {
   tournament: TournamentInfo;
   pin?: string;
   events: EventView[];
+  now?: Now | null;
 }
 
 export type ClientMessage =
   | { type: 'put'; eventId: string; baseRev: number; data: WireEvent }
-  /** Take over scoring one event, or every event when `eventId` is null. */
-  | { type: 'claim'; eventId: string | null };
+  /**
+   * Ask to score one event, or every event when `eventId` is null. Whoever is scoring has to agree.
+   * `force` takes over without an answer, once the wait is over.
+   */
+  | { type: 'claim'; eventId: string | null; force?: boolean }
+  /** The scorekeeper's reply to someone asking. */
+  | { type: 'answer'; from: string; ok: boolean }
+  /** Stop asking. */
+  | { type: 'cancel' }
+  /** From the scorekeeper: what is on the mat. */
+  | { type: 'now'; now: Now | null };
 
 export type ServerMessage =
   | Snapshot
   | ({ type: 'event' } & EventView)
   | { type: 'ack'; eventId: string; rev: number; claim: Claim }
   | { type: 'reject'; eventId: string | null; reason: RejectReason; view?: EventView }
+  /** To the scorekeeper: someone wants to take over. */
+  | { type: 'ask'; from: string; eventId: string | null }
+  /** To the scorekeeper: they no longer do. */
+  | { type: 'ask-off'; from: string }
+  /** To the person asking: wait this long before taking over without an answer (null: only a yes will do). */
+  | { type: 'asked'; eventId: string | null; waitMs: number | null }
+  | { type: 'answered'; eventId: string | null; ok: boolean }
+  /** To people watching. The time left is worked out at the moment of sending. */
+  | { type: 'now'; now: Now | null }
   /** The room was closed or has expired. */
   | { type: 'ended' };
 
@@ -155,7 +200,35 @@ export function viewFor(doc: EventDoc, member: Member): EventView {
   };
 }
 
-export function snapshotFor(state: RoomState, member: Member): Snapshot {
+/** What is on the mat, with a running clock brought up to this moment. */
+export function nowFor(state: RoomState, at: number): Now | null {
+  const stored = state.now;
+  if (!stored) return null;
+  const { clock } = stored.value;
+  if (!clock?.running) return stored.value;
+  return { ...stored.value, clock: { running: true, leftMs: Math.max(0, clock.leftMs - (at - stored.at)) } };
+}
+
+const MAX_CLOCK_MS = 100 * 60 * 1000;
+
+function parseNow(v: unknown): Now | null {
+  const n = v as Partial<Now> | null;
+  if (!n || typeof n !== 'object' || !isId(n.eventId)) return null;
+  const out: Now = { eventId: n.eventId };
+  for (const key of ['matchId', 'entrantId'] as const) {
+    if (n[key] === undefined) continue;
+    if (!isId(n[key])) return null;
+    out[key] = n[key];
+  }
+  if (n.clock !== undefined) {
+    const { leftMs, running } = (n.clock ?? {}) as { leftMs?: unknown; running?: unknown };
+    if (typeof leftMs !== 'number' || !(leftMs >= 0 && leftMs <= MAX_CLOCK_MS) || typeof running !== 'boolean') return null;
+    out.clock = { leftMs: Math.round(leftMs), running };
+  }
+  return out;
+}
+
+export function snapshotFor(state: RoomState, member: Member, at: number = Date.now()): Snapshot {
   return {
     type: 'snapshot',
     mode: state.mode,
@@ -163,33 +236,138 @@ export function snapshotFor(state: RoomState, member: Member): Snapshot {
     tournament: state.tournament,
     ...(member.role === 'host' && state.pin ? { pin: state.pin } : {}),
     events: state.order.map((id) => viewFor(state.events[id], member)),
+    now: nowFor(state, at),
   };
 }
 
 export interface Outcome {
   /** Answer for the sender only. */
   reply?: ServerMessage;
+  /** Messages for particular other members. */
+  send?: { to: string; msg: ServerMessage }[];
   /** Events that changed. */
   changed: string[];
   /** Whether the sender also needs the changed events (true after a take-over, not after its own change). */
   tellSender: boolean;
+  /** The room itself changed and has to be stored, even though no event did. */
+  save?: boolean;
+  /** What is on the mat changed: tell everyone but the sender. */
+  tellNow?: boolean;
+}
+
+/** What the rules need to know about the world outside the room. */
+export interface Env {
+  now: number;
+  /** Is this member's phone connected? */
+  online: (memberId: string) => boolean;
+}
+
+const anyEnv = (): Env => ({ now: Date.now(), online: () => true });
+
+const eventsFor = (state: RoomState, eventId: string | null) => (eventId === null ? state.order : state.order.includes(eventId) ? [eventId] : []);
+
+/** The other member scoring any of these events, if there is one. */
+function holderOf(state: RoomState, ids: string[], asking: string): string | null {
+  for (const id of ids) {
+    const claim = state.events[id].claim;
+    if (claim !== null && claim !== asking) return claim;
+  }
+  return null;
+}
+
+/** Questions waiting for this member, for example after their phone reconnects. Old ones are dropped. */
+export function pendingAsks(state: RoomState, member: Member, now: number): ServerMessage[] {
+  return Object.entries(state.asks ?? {})
+    .filter(([from, a]) => now - a.at < 60_000 && holderOf(state, eventsFor(state, a.eventId), from) === member.id)
+    .map(([from, a]) => ({ type: 'ask', from, eventId: a.eventId }));
+}
+
+/**
+ * Give these events to a member. Everything waiting on the old scorekeeper is settled.
+ * Returns true when that also takes the old scorekeeper's match off the mat.
+ */
+function hand(state: RoomState, ids: string[], to: string): boolean {
+  const dropNow = !!state.now && ids.includes(state.now.value.eventId) && state.events[state.now.value.eventId].claim !== to;
+  for (const id of ids) state.events[id].claim = to;
+  delete state.asks?.[to];
+  delete state.refused?.[to];
+  if (dropNow) state.now = null;
+  return dropNow;
 }
 
 /** Apply one message from a member. Changes `state` in place. */
-export function handle(state: RoomState, member: Member, msg: ClientMessage): Outcome {
+export function handle(state: RoomState, member: Member, msg: ClientMessage, env: Env = anyEnv()): Outcome {
   const refuse = (eventId: string | null, reason: RejectReason, doc?: EventDoc): Outcome => ({
     reply: { type: 'reject', eventId, reason, ...(doc ? { view: viewFor(doc, member) } : {}) },
     changed: [],
     tellSender: false,
   });
+  const nothing: Outcome = { changed: [], tellSender: false };
   const find = (id: string) => (state.order.includes(id) ? state.events[id] : undefined);
 
   if (msg.type === 'claim') {
     if (member.role === 'viewer') return refuse(msg.eventId, 'read-only');
-    const ids = msg.eventId === null ? state.order : find(msg.eventId) ? [msg.eventId] : [];
+    const ids = eventsFor(state, msg.eventId);
     if (ids.length === 0) return refuse(msg.eventId, 'unknown');
-    for (const id of ids) state.events[id].claim = member.id;
-    return { changed: [...ids], tellSender: true };
+    const holder = holderOf(state, ids, member.id);
+    if (holder === null) {
+      const tellNow = hand(state, ids, member.id);
+      return { changed: [...ids], tellSender: true, ...(tellNow ? { tellNow } : {}) };
+    }
+
+    const asks = (state.asks ??= {});
+    const away = !env.online(holder);
+    const toldNo = !away && state.refused?.[member.id] === holder;
+    if (msg.force) {
+      const ask = asks[member.id];
+      const waited = !!ask && ask.eventId === msg.eventId && (away || env.now - ask.at >= ASK_MS);
+      if (!waited || toldNo) return refuse(msg.eventId, 'claimed');
+      const tellNow = hand(state, ids, member.id);
+      return { changed: [...ids], tellSender: true, send: [{ to: holder, msg: { type: 'ask-off', from: member.id } }], ...(tellNow ? { tellNow } : {}) };
+    }
+
+    asks[member.id] = { eventId: msg.eventId, at: env.now };
+    return {
+      reply: { type: 'asked', eventId: msg.eventId, waitMs: away ? 0 : toldNo ? null : ASK_MS },
+      send: [{ to: holder, msg: { type: 'ask', from: member.id, eventId: msg.eventId } }],
+      changed: [],
+      tellSender: false,
+      save: true,
+    };
+  }
+
+  if (msg.type === 'answer') {
+    const ask = state.asks?.[msg.from];
+    if (!ask) return nothing;
+    const ids = eventsFor(state, ask.eventId);
+    // Only the member now scoring may answer.
+    if (holderOf(state, ids, msg.from) !== member.id) return nothing;
+    const send: Outcome['send'] = [{ to: msg.from, msg: { type: 'answered', eventId: ask.eventId, ok: msg.ok } }];
+    if (msg.ok) {
+      const tellNow = hand(state, ids, msg.from);
+      return { send, changed: [...ids], tellSender: true, ...(tellNow ? { tellNow } : {}) };
+    }
+    delete state.asks![msg.from];
+    (state.refused ??= {})[msg.from] = member.id;
+    return { send, changed: [], tellSender: false, save: true };
+  }
+
+  if (msg.type === 'cancel') {
+    const ask = state.asks?.[member.id];
+    if (!ask) return nothing;
+    delete state.asks![member.id];
+    const holder = holderOf(state, eventsFor(state, ask.eventId), member.id);
+    return { send: holder ? [{ to: holder, msg: { type: 'ask-off', from: member.id } }] : [], changed: [], tellSender: false, save: true };
+  }
+
+  if (msg.type === 'now') {
+    if (state.mode !== 'official' || member.role === 'viewer') return nothing;
+    const value = msg.now === null ? null : parseNow(msg.now);
+    if (msg.now !== null && !value) return nothing;
+    const eventId = value ? value.eventId : state.now?.value.eventId;
+    if (!eventId || find(eventId)?.claim !== member.id) return nothing;
+    state.now = value ? { value, at: env.now } : null;
+    return { changed: [], tellSender: false, tellNow: true, save: true };
   }
 
   const doc = find(msg.eventId);

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { clockSeconds, formatClock } from './clock';
 import { Field } from './common';
 import { Led } from './Led';
@@ -28,7 +28,22 @@ function clockFor(id: string, defaultSeconds: number): ClockState {
 
 const left = (c: ClockState) => (c.endAt === null ? c.remainingMs : Math.max(0, c.endAt - Date.now()));
 
+export interface ClockReading {
+  leftMs: number;
+  running: boolean;
+}
+
+/** Where a clock stands, and whether anyone has used it yet. */
+export function readClock(id: string, defaultSeconds = 120): ClockReading & { untouched: boolean } {
+  const c = clockFor(id, defaultSeconds);
+  const leftMs = left(c);
+  const running = c.endAt !== null;
+  return { leftMs, running, untouched: !running && !c.expired && leftMs === defaultSeconds * 1000 };
+}
+
 interface Props {
+  /** Told when the clock is started, stopped, set or runs out. */
+  onChange?: (clock: ClockReading) => void;
   /** Each clock keeps its own time under this id. */
   id: string;
   title?: string;
@@ -36,8 +51,11 @@ interface Props {
 }
 
 /** A countdown clock: Start, Stop, and Reset, where Reset lets you type the exact minutes and seconds to set it to. */
-export function Timer({ id, title, defaultSeconds = 120 }: Props) {
+export function Timer({ id, title, defaultSeconds = 120, onChange }: Props) {
   const c = clockFor(id, defaultSeconds);
+  const tell = () => onChange?.({ leftMs: left(c), running: c.endAt !== null });
+  const latest = useRef(tell);
+  latest.current = tell;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [setting, setSetting] = useState(false);
   const [mins, setMins] = useState('');
@@ -51,6 +69,7 @@ export function Timer({ id, title, defaultSeconds = 120 }: Props) {
         c.remainingMs = 0;
         c.endAt = null;
         c.expired = true;
+        latest.current();
         try {
           navigator.vibrate?.([300, 150, 300, 150, 600]);
         } catch {
@@ -68,11 +87,13 @@ export function Timer({ id, title, defaultSeconds = 120 }: Props) {
     if (ms <= 0) return;
     c.endAt = Date.now() + ms;
     redraw();
+    tell();
   };
   const stop = () => {
     c.remainingMs = left(c);
     c.endAt = null;
     redraw();
+    tell();
   };
   const openReset = () => {
     stop();
@@ -88,6 +109,7 @@ export function Timer({ id, title, defaultSeconds = 120 }: Props) {
     c.expired = false;
     setSetting(false);
     redraw();
+    tell();
   };
 
   return (

@@ -8,6 +8,7 @@ import { go, parseRoute, usePath } from './ui/router';
 import { Settings } from './ui/Settings';
 import { TournamentView } from './ui/TournamentView';
 import { ConfirmHost } from './ui/confirm';
+import { AskHost } from './ui/live/AskHost';
 import { EDITION } from './sync/config';
 
 export function App() {
@@ -61,6 +62,7 @@ export function App() {
       </header>
       {body}
       <ConfirmHost />
+      <AskHost db={db} />
     </div>
   );
 }

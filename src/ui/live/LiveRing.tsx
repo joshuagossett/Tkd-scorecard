@@ -2,10 +2,12 @@
 import { mutate } from '../../store/store';
 import type { Share } from '../../store/model';
 import { endRing } from '../../sync/api';
-import { syncFor, useLiveStatus } from '../../sync/manager';
+import type { TakeOver } from '../../sync/client';
+import { syncFor, useLive, useLiveStatus } from '../../sync/manager';
 import { Banner, Chip } from '../common';
 import { confirmDialog } from '../confirm';
 import { MODE_NAME } from './ShareSheet';
+import { useTick } from './Watch';
 
 export function StatusChip({ code }: { code: string }) {
   const status = useLiveStatus(code);
@@ -18,6 +20,50 @@ const forget = (code: string) =>
     d.shares = d.shares?.filter((s) => s.code !== code);
   });
 
+/** Where this phone's request to take over stands. */
+function TakeOverStatus({ code, mode, takeover }: { code: string; mode: Share['mode']; takeover: TakeOver }) {
+  const { forceAt, away, status } = takeover;
+  const seconds = forceAt === null ? null : Math.max(0, Math.ceil((forceAt - Date.now()) / 1000));
+  useTick(!!seconds);
+  const who = mode === 'official' ? 'The scorekeeper' : 'The other phone';
+  const cancel = () => syncFor(code)?.cancelTakeOver();
+
+  if (status === 'refused') {
+    return (
+      <div className="stack" style={{ marginTop: 8 }}>
+        <Banner tone="warn">{who} is keeping control.</Banner>
+        <button className="btn" onClick={cancel}>
+          OK
+        </button>
+      </div>
+    );
+  }
+  const mayForce = away || seconds === 0;
+  return (
+    <div className="stack" style={{ marginTop: 8 }}>
+      <Banner tone="warn">
+        {away
+          ? `${who} is not connected.`
+          : seconds === null
+            ? `Waiting for an OK from ${who.toLowerCase()}…`
+            : seconds > 0
+              ? `Asking ${who.toLowerCase()}… ${seconds}`
+              : 'No answer.'}
+      </Banner>
+      <div className="row wrap">
+        {mayForce ? (
+          <button className="btn primary grow" onClick={() => syncFor(code)?.forceTakeOver()}>
+            Take over anyway
+          </button>
+        ) : null}
+        <button className="btn grow" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Can this phone change this event right now? */
 export function canScore(share: Share | undefined, eventId: string): boolean {
   if (!share || share.ended) return true;
@@ -28,6 +74,7 @@ export function canScore(share: Share | undefined, eventId: string): boolean {
 export function LiveCard({ share }: { share: Share }) {
   const status = useLiveStatus(share.code);
   const live = status === 'live';
+  const { takeover } = useLive(share.code);
 
   if (share.ended) {
     return (
@@ -83,15 +130,9 @@ export function LiveCard({ share }: { share: Share }) {
         </div>
       ) : null}
       <div className="row wrap" style={{ marginTop: 10 }}>
-        {someoneElseKeeps ? (
-          <button
-            className="btn primary"
-            disabled={!live}
-            onClick={async () => {
-              if (await confirmDialog('Take over as scorekeeper for this ring? The other device stops being able to score.', 'Take over')) syncFor(share.code)?.takeOver(null);
-            }}
-          >
-            Take over as scorekeeper
+        {someoneElseKeeps && !takeover ? (
+          <button className="btn primary" disabled={!live} onClick={() => syncFor(share.code)?.takeOver(null)}>
+            Ask to take over as scorekeeper
           </button>
         ) : null}
         {share.role === 'host' ? (
@@ -104,6 +145,7 @@ export function LiveCard({ share }: { share: Share }) {
           </button>
         )}
       </div>
+      {takeover ? <TakeOverStatus code={share.code} mode={share.mode} takeover={takeover} /> : null}
     </div>
   );
 }
@@ -113,16 +155,11 @@ export function LiveEventBar({ share, eventId }: { share: Share; eventId: string
   const status = useLiveStatus(share.code);
   const live = status === 'live';
   const ev = share.events[eventId];
+  const { takeover } = useLive(share.code);
   if (share.ended || !ev) return null;
   const sync = () => syncFor(share.code);
-
-  const takeOver = async () => {
-    const everything = share.mode === 'official';
-    const question = everything
-      ? 'Take over as scorekeeper for this ring? The other device stops being able to score.'
-      : 'Take over scoring this event? The other phone stops being able to score it.';
-    if (await confirmDialog(question, 'Take over')) sync()?.takeOver(everything ? null : eventId);
-  };
+  const takeOver = () => sync()?.takeOver(share.mode === 'official' ? null : eventId);
+  const asking = takeover && (takeover.eventId === null || takeover.eventId === eventId) ? takeover : null;
 
   return (
     <div className="card">
@@ -153,11 +190,12 @@ export function LiveEventBar({ share, eventId }: { share: Share; eventId: string
             </button>
           </div>
         </div>
-      ) : ev.claim === 'other' && share.role !== 'viewer' ? (
+      ) : ev.claim === 'other' && share.role !== 'viewer' && !asking ? (
         <button className="btn" style={{ marginTop: 8 }} disabled={!live} onClick={takeOver}>
-          Take over scoring
+          Ask to take over scoring
         </button>
       ) : null}
+      {asking ? <TakeOverStatus code={share.code} mode={share.mode} takeover={asking} /> : null}
 
       {!live && share.role !== 'viewer' && canScore(share, eventId) ? (
         <div className="tiny muted" style={{ marginTop: 6 }}>

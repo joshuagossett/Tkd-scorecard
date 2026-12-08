@@ -8,11 +8,14 @@ import {
   handle,
   joinRoom,
   memberOf,
+  nowFor,
+  pendingAsks,
   snapshotFor,
   viewFor,
   type ClientMessage,
   type CreateInput,
   type Member,
+  type Outcome,
   type Role,
   type RoomState,
   type ServerMessage,
@@ -33,6 +36,8 @@ const KEEP_MS = 72 * 60 * 60 * 1000;
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_MESSAGE = 120_000;
 const MAX_BODY = 900_000;
+/** Phones say "ping" every 20 seconds. One that has been silent for two of those is not connected. */
+const SILENT_MS = 45_000;
 /** No 0, O, 1, I or L, the same alphabet the app uses for ring codes. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE = new RegExp(`^[${ALPHABET}]{4,5}$`);
@@ -126,6 +131,32 @@ export class RingRoom extends DurableObject<Env> {
     return token && this.room ? memberOf(this.room, token) : null;
   }
 
+  /** Has this member a phone that is connected and has been heard from lately? */
+  private online(memberId: string): boolean {
+    return this.ctx.getWebSockets().some((ws) => {
+      if (ws.readyState !== WebSocket.READY_STATE_OPEN || this.memberFor(ws)?.id !== memberId) return false;
+      const spoke = (ws.deserializeAttachment() as { at?: number } | null)?.at ?? 0;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      return Date.now() - Math.max(spoke, pinged) < SILENT_MS;
+    });
+  }
+
+  /** Apply a member's message to the room, store it, and tell whoever needs to know. */
+  private async apply(ws: WebSocket, member: Member, msg: ClientMessage): Promise<void> {
+    if (!this.room) return;
+    const outcome: Outcome = handle(this.room, member, msg, { now: Date.now(), online: (id) => this.online(id) });
+    if (outcome.changed.length > 0) await this.save(true);
+    else if (outcome.save) await this.save(false);
+    if (outcome.reply) this.send(ws, outcome.reply);
+    for (const other of this.ctx.getWebSockets()) {
+      const to = this.memberFor(other);
+      if (!to || !this.room) continue;
+      for (const s of outcome.send ?? []) if (s.to === to.id) this.send(other, s.msg);
+      if (other !== ws || outcome.tellSender) for (const id of outcome.changed) this.send(other, { type: 'event', ...viewFor(this.room.events[id], to) });
+      if (outcome.tellNow && other !== ws) this.send(other, { type: 'now', now: nowFor(this.room, Date.now()) });
+    }
+  }
+
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     if (typeof raw !== 'string' || raw.length > MAX_MESSAGE) return ws.close(1009, 'too big');
     let msg: ClientMessage | { type: 'hello'; token: string };
@@ -142,27 +173,27 @@ export class RingRoom extends DurableObject<Env> {
         this.send(ws, { type: 'ended' });
         return ws.close(1000, 'ended');
       }
-      ws.serializeAttachment({ token: msg.token });
-      return this.send(ws, snapshotFor(this.room, member));
+      ws.serializeAttachment({ token: msg.token, at: Date.now() });
+      // A phone that was asking to take over starts afresh after reconnecting.
+      await this.apply(ws, member, { type: 'cancel' });
+      if (!this.room) return;
+      this.send(ws, snapshotFor(this.room, member));
+      for (const question of pendingAsks(this.room, member, Date.now())) this.send(ws, question);
+      return;
     }
 
     const member = this.memberFor(ws);
     if (!this.room || !member) return ws.close(1008, 'say hello first');
+    const id = (v: unknown) => v === null || typeof v === 'string';
     const valid =
       (msg?.type === 'put' && typeof msg.eventId === 'string' && typeof msg.baseRev === 'number') ||
-      (msg?.type === 'claim' && (msg.eventId === null || typeof msg.eventId === 'string'));
+      (msg?.type === 'claim' && id(msg.eventId)) ||
+      (msg?.type === 'answer' && typeof msg.from === 'string' && typeof msg.ok === 'boolean') ||
+      msg?.type === 'cancel' ||
+      (msg?.type === 'now' && typeof msg.now === 'object');
     if (!valid) return ws.close(1003, 'unknown message');
-
-    const outcome = handle(this.room, member, msg);
-    if (outcome.changed.length > 0) await this.save(true);
-    if (outcome.reply) this.send(ws, outcome.reply);
-    for (const id of outcome.changed) {
-      for (const other of this.ctx.getWebSockets()) {
-        if (other === ws && !outcome.tellSender) continue;
-        const to = this.memberFor(other);
-        if (to) this.send(other, { type: 'event', ...viewFor(this.room.events[id], to) });
-      }
-    }
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() as object), at: Date.now() });
+    await this.apply(ws, member, msg as ClientMessage);
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {

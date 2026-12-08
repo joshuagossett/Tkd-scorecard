@@ -61,7 +61,8 @@ describe('2A: parents score together', () => {
     const dad = join(state);
     put(state, mom, 'f', 1, 7);
 
-    expect(handle(state, dad, { type: 'claim', eventId: 'f' }).changed).toEqual(['f']);
+    handle(state, dad, { type: 'claim', eventId: 'f' });
+    expect(handle(state, mom, { type: 'answer', from: dad.id, ok: true }).changed).toEqual(['f']);
     expect(put(state, dad, 'f', 2, 8).reply).toMatchObject({ type: 'ack', rev: 3 });
     expect(put(state, mom, 'f', 2, 7).reply).toMatchObject({ type: 'reject', reason: 'claimed' });
   });
@@ -96,7 +97,8 @@ describe('2B: scorekeeper only', () => {
     const backup = join(state, state.pin as string);
 
     expect(put(state, backup, 'f', 1, 5).reply).toMatchObject({ type: 'reject', reason: 'claimed' });
-    expect(handle(state, backup, { type: 'claim', eventId: null }).changed).toEqual(['f', 'w']);
+    handle(state, backup, { type: 'claim', eventId: null });
+    expect(handle(state, host, { type: 'answer', from: backup.id, ok: true }).changed).toEqual(['f', 'w']);
     expect(put(state, backup, 'f', 1, 5).reply).toMatchObject({ type: 'ack' });
     expect(put(state, host, 'f', 2, 6).reply).toMatchObject({ type: 'reject', reason: 'claimed' });
   });
@@ -114,6 +116,7 @@ describe('protecting scores', () => {
     const mom = join(state);
     put(state, mom, 'f', 1, 7);
     handle(state, host, { type: 'claim', eventId: 'f' });
+    handle(state, mom, { type: 'answer', from: host.id, ok: true });
 
     expect(put(state, host, 'f', 1, 2).reply).toMatchObject({ type: 'reject', reason: 'stale', view: { rev: 2 } });
   });

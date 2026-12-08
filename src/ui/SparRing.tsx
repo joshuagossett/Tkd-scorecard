@@ -5,6 +5,8 @@ import type { Db, Entrant, Ring } from '../store/model';
 import { mutateRing } from '../store/store';
 import { Banner, Chip } from './common';
 import { EntrantsEditor } from './EntrantsEditor';
+import type { Mat } from './live/mat';
+import { roundLabel } from './live/onMat';
 import { MatchScorer } from './MatchScorer';
 import { ResultsCard } from './ResultsCard';
 import { confirmDialog } from './confirm';
@@ -16,15 +18,7 @@ interface Props {
   ring: Ring;
 }
 
-function roundLabel(b: Bracket, r: number): string {
-  const fromEnd = b.rounds.length - 1 - r;
-  if (fromEnd === 0) return 'Final';
-  if (fromEnd === 1) return 'Semifinal';
-  if (fromEnd === 2) return 'Quarterfinal';
-  return `Round ${r + 1}`;
-}
-
-export function SparRing({ db, tid, cls, ring }: Props) {
+export function SparRing({ db, tid, cls, ring, mat }: Props & { mat: Mat | null }) {
   const info = eventInfo(ring.event);
   const s = computeSpar(ring, cls);
   const active = ring.entrants.filter((e) => !e.scratched);
@@ -227,6 +221,7 @@ export function SparRing({ db, tid, cls, ring }: Props) {
           white={byId.get(openMatch.white) as Entrant}
           roundLabel={openLabel}
           onClose={() => setOpen(null)}
+          mat={mat}
         />
       ) : null}
     </>
